@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operation iXp Saves Christmas</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+
+  <!-- AVATAR CREATOR / LOBBY OVERLAY -->
+  <div id="lobby-overlay" class="overlay">
+    <div class="card lobby-card">
+      <div class="badge-natal">🎄 HOLIDAY SPECIAL EVENT</div>
+      <h1>Operation Saves Christmas</h1>
+      <p class="subtitle">The holiday party system crashed! Pick your character, customize your hair & festive outfit, and save the celebration.</p>
+
+      <div class="avatar-preview-box">
+        <canvas id="avatar-preview" width="124" height="124"></canvas>
+      </div>
+
+      <div class="form-group">
+        <label for="player-name">Your Badge Name</label>
+        <input type="text" id="player-name" maxlength="16" placeholder="e.g. Alex" autocomplete="off" />
+      </div>
+
+      <div class="form-group">
+        <label>Choose Your Character</label>
+        <div id="preset-picker" class="picker-row">
+          <button type="button" class="chip active" data-preset="alex">🧑 Alex</button>
+          <button type="button" class="chip" data-preset="maya">👩 Maya</button>
+          <button type="button" class="chip" data-preset="sam">🧑🏽 Sam</button>
+          <button type="button" class="chip" data-preset="leo">🧑🏻 Leo</button>
+          <button type="button" class="chip" data-preset="chloe">👩🏾 Chloe</button>
+          <button type="button" class="chip" data-preset="snowbot">🤖 Snowbot</button>
+        </div>
+      </div>
+
+      <div class="form-row-two">
+        <div class="form-group">
+          <label>Hair Color</label>
+          <div id="hair-color-picker" class="picker-row"></div>
+        </div>
+        <div class="form-group" id="sweater-color-group">
+          <label>Outfit Color Accent</label>
+          <div id="color-picker" class="picker-row"></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Outfit Style</label>
+        <div id="outfit-picker" class="picker-row">
+          <button type="button" class="chip active" data-outfit="sweater">🧶 Holiday Sweater</button>
+          <button type="button" class="chip" data-outfit="suit">👔 Exec Suit & Badge</button>
+          <button type="button" class="chip" data-outfit="santa">🎅 Santa Suit</button>
+          <button type="button" class="chip" data-outfit="grinch">💚 Grinch Costume</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Holiday Accessory</label>
+        <div id="hat-picker" class="picker-row">
+          <button type="button" class="chip active" data-hat="santa">🎅 Santa Hat</button>
+          <button type="button" class="chip" data-hat="reindeer">🦌 Antlers</button>
+          <button type="button" class="chip" data-hat="scarf">🧣 Scarf</button>
+          <button type="button" class="chip" data-hat="headset">🎧 Headset</button>
+          <button type="button" class="chip" data-hat="none">✨ None</button>
+        </div>
+      </div>
+
+      <button id="btn-join" class="btn-primary">Enter Start Lobby 🚀</button>
+      <p id="connection-status" class="status-hint">Checking connection...</p>
+    </div>
+  </div>
+
+  <!-- TOP HUD -->
+  <header id="hud-top" class="hidden">
+    <div class="progress-container">
+      <div class="progress-label">
+        <span>🎁 Christmas Rescue Progress</span>
+        <span id="progress-text">0% (0/15)</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="pill" id="timer-display">⏳ Waiting for GM</div>
+      <div class="pill" id="online-count">👥 1 online</div>
+      <button id="btn-gm-open" class="btn-gm" title="Game Master Panel">⚙️ GM</button>
+    </div>
+  </header>
+
+  <!-- GAME AREA (2D CANVAS) -->
+  <main id="game-wrapper" class="hidden">
+    <canvas id="game-canvas" width="1280" height="740"></canvas>
+
+    <!-- SIDEBAR TASK & PUZZLE LIST -->
+    <aside id="task-panel">
+      <h3>📋 Holiday Tasks & Puzzles</h3>
+      <ul id="task-list"></ul>
+      <div class="coop-tip">
+        <strong>🔍 Map Puzzles & Co-op:</strong><br/>
+        • Find <b>3 Clues</b> hidden in rooms to unlock the <b>Master Cipher</b> in Waiting Lounge.<br/>
+        • Stand on <b>green floor pads</b> together for Co-op bonuses!
+      </div>
+    </aside>
+
+    <!-- LIVE CHAT PANEL (RIGHT SIDE HISTORY) -->
+    <aside id="live-chat-panel">
+      <div class="chat-header">
+        <span>💬 Office Live Chat</span>
+        <button type="button" id="btn-toggle-chat" title="Minimize/Expand">_</button>
+      </div>
+      <div id="chat-messages"></div>
+      <form id="chat-form">
+        <input type="text" id="chat-input" maxlength="80" placeholder="Type message or ask for help..." autocomplete="off" />
+        <button type="submit">Send</button>
+      </form>
+    </aside>
+
+    <!-- GLOBAL TOAST -->
+    <div id="global-toast" class="toast hidden"></div>
+
+    <!-- BOTTOM CONTROLS HINT -->
+    <div id="bottom-bar">
+      <span class="controls-hint">Move: <b>WASD / Arrows</b> | Interact: <b>E / Space</b> | Press <b>Enter</b> to Chat</span>
+    </div>
+  </main>
+
+  <!-- MINI-GAME / CLUE / CIPHER MODAL -->
+  <div id="task-modal" class="overlay hidden">
+    <div class="card modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Task</h2>
+        <button id="btn-close-modal" class="btn-close">✖</button>
+      </div>
+      <p id="modal-desc" class="modal-desc"></p>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- GAME MASTER MODAL -->
+  <div id="gm-modal" class="overlay hidden">
+    <div class="card modal-card">
+      <div class="modal-header">
+        <h2>⚙️ Game Master Panel</h2>
+        <button id="btn-close-gm" class="btn-close">✖</button>
+      </div>
+      <div id="gm-login-box">
+        <p style="margin-bottom:10px;color:#94a3b8;">Enter organizer password to control the session:</p>
+        <input type="password" id="gm-password" placeholder="Password (default: natal2026)" />
+        <button id="btn-gm-auth" class="btn-primary">Unlock Panel</button>
+      </div>
+      <div id="gm-controls" class="hidden">
+        <p style="margin-bottom:12px;">Connected interns right now: <strong id="gm-players-count">1</strong></p>
+        <div class="form-group">
+          <label for="gm-duration">Mission Duration (minutes)</label>
+          <input type="number" id="gm-duration" value="25" min="5" max="60" />
+        </div>
+        <div class="form-group">
+          <label for="gm-tasks-per-player">Tasks per connected intern (Auto-Scale)</label>
+          <input type="number" id="gm-tasks-per-player" value="4" min="1" max="10" />
+        </div>
+        <div class="gm-actions">
+          <button id="btn-gm-start" class="btn-primary">▶️ Open Lobby Doors & Start</button>
+          <button id="btn-gm-reset" class="btn-danger">🔄 Reset Full Room</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
