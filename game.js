@@ -126,7 +126,7 @@ const NEW_TASK_SPRITES = {
       hat: "assets/Hat_doende.png",
       shirt: "assets/Coat_doende.png",
       pants: "assets/Pants_doende.png",
-      shoes: "assets/Shoes_noende.png"
+      shoes: "assets/Shoes_doende.png"
     },
     reindeer: {
       hat: "assets/Hat_rena.png",
