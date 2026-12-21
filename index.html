@@ -77,13 +77,25 @@
 
   <!-- TOP HUD -->
   <header id="hud-top" class="hidden">
-    <div class="progress-container">
-      <div class="progress-label">
-        <span>🎁 Christmas Rescue Progress</span>
-        <span id="progress-text">0% (0/15)</span>
+    <div class="hud-progress-group">
+      <div class="progress-container">
+        <div class="progress-label">
+          <span>🙋 My Tasks</span>
+          <span id="personal-progress-text">0% (0/15)</span>
+        </div>
+        <div class="progress-track">
+          <div id="personal-progress-fill" class="progress-fill personal"></div>
+        </div>
       </div>
-      <div class="progress-track">
-        <div id="progress-fill" class="progress-fill"></div>
+
+      <div class="progress-container">
+        <div class="progress-label">
+          <span>🎁 Christmas Rescue Progress</span>
+          <span id="progress-text">0% (0/22)</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
       </div>
     </div>
 
@@ -103,9 +115,8 @@
       <h3>📋 Holiday Tasks & Puzzles</h3>
       <ul id="task-list"></ul>
       <div class="coop-tip">
-        <strong>🔍 Map Puzzles & Co-op:</strong><br/>
-        • Find <b>3 Clues</b> hidden in rooms to unlock the <b>Master Cipher</b> in Waiting Lounge.<br/>
-        • Stand on <b>green floor pads</b> together for Co-op bonuses!
+        <strong>🎒 TEAM ESCAPE INVENTORY</strong><br/>
+        Use <b>[E]</b> near stations and terminals to save Christmas!
       </div>
     </aside>
 
@@ -121,6 +132,11 @@
         <button type="submit">Send</button>
       </form>
     </aside>
+
+    <!-- BLINKING SLEIGH READY ALERT -->
+    <div id="sleigh-alert-banner" class="sleigh-alert hidden">
+      🎄 Vá para o trenó para salvar o natal 🛷
+    </div>
 
     <!-- GLOBAL TOAST -->
     <div id="global-toast" class="toast hidden"></div>
@@ -156,8 +172,14 @@
         <button id="btn-gm-auth" class="btn-primary">Unlock Panel</button>
       </div>
       <div id="gm-controls" class="hidden">
-        <p style="margin-bottom:12px;">Connected interns right now: <strong id="gm-players-count">1</strong></p>
-        <div class="form-group">
+        <p style="margin-bottom:8px;">Connected interns right now: <strong id="gm-players-count">1</strong></p>
+        <div id="gm-quota-status" class="gm-quota-box"></div>
+
+        <button id="btn-gm-force-launch" type="button" class="btn-failsafe">
+          🚀 Fail-Safe: Lançar o Natal
+        </button>
+
+        <div class="form-group" style="margin-top:12px;">
           <label for="gm-duration">Mission Duration (minutes)</label>
           <input type="number" id="gm-duration" value="25" min="5" max="60" />
         </div>
@@ -166,8 +188,8 @@
           <input type="number" id="gm-tasks-per-player" value="4" min="1" max="10" />
         </div>
         <div class="gm-actions">
-          <button id="btn-gm-start" class="btn-primary">▶️ Open Lobby Doors & Start</button>
-          <button id="btn-gm-reset" class="btn-danger">🔄 Reset Full Room</button>
+          <button id="btn-gm-start" type="button" class="btn-primary">▶️ Open Lobby Doors & Start</button>
+          <button id="btn-gm-reset" type="button" class="btn-danger">🔄 Reset Full Room</button>
         </div>
       </div>
     </div>
