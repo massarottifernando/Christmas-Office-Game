@@ -5470,7 +5470,7 @@ function renderWorld() {
     if (st.done) return;
     if (st.id === "locker_door" && isLockerDoorUnlocked()) return;
     const box = st.id === "locker_door"
-      ? { x: 1582, y: 1126, w: 46, h: 40 }
+      ? { x: 1554, y: 1114, w: 30, h: 28 }
       : getStationBox(st);
     const pad = 6 + pulsePhase * 4;
     ctx.save();
