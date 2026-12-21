@@ -70,7 +70,9 @@ let myPlayer = {
   dir: "down",
   moving: false,
   chat: "",
-  chatTime: 0
+  chatTime: 0,
+  tasksCompleted: 0,
+  totalTasksCount: 15
 };
 
 let remotePlayers = {};
@@ -93,6 +95,7 @@ let roomState = {
   resetAt: 0,
   coopSolved: { fridge: false, servers: false },
   cipherSolved: false,
+  lettersPrepared: false,
   gmUnlockedDoors: createDefaultHallDoorsState(),
   escape: {
     safeCode: initialClues.safeCode,
@@ -107,6 +110,79 @@ let roomState = {
   },
   lastToast: ""
 };
+
+// ============================================================================
+// 2B. NEW COSTUME, LETTER & LOCKER DOOR SPRITES (assets/)
+// ============================================================================
+const NEW_TASK_SPRITES = {
+  costumes: {
+    santa: {
+      hat: "assets/Hat_noel.png",
+      shirt: "assets/Coat_noel.png",
+      pants: "assets/Pants_noel.png",
+      shoes: "assets/Shoes_noel.png"
+    },
+    elf: {
+      hat: "assets/Hat_doende.png",
+      shirt: "assets/Coat_doende.png",
+      pants: "assets/Pants_doende.png",
+      shoes: "assets/Shoes_noende.png"
+    },
+    reindeer: {
+      hat: "assets/Hat_rena.png",
+      shirt: "assets/Coat_rena.png",
+      pants: "assets/Pants_rena.png",
+      shoes: "assets/Shoes_rena.png"
+    },
+    grinch: {
+      hat: "assets/Hat_verde.png",
+      shirt: "assets/Coat_verde.png",
+      pants: "assets/Pants_verde.png",
+      shoes: "assets/Shoes_verde.png"
+    }
+  },
+  letters: {
+    letter: "assets/carta.png",
+    stamp: "assets/selo.png",
+    wax: "assets/cera.png"
+  },
+  locker: {
+    panel: "assets/painel_locker.png",
+    door: "assets/porta_locker.png"
+  }
+};
+
+const _newTaskImgCache = {};
+function getNewTaskImg(src) {
+  if (!_newTaskImgCache[src]) {
+    const img = new Image();
+    img.src = src;
+    _newTaskImgCache[src] = img;
+  }
+  return _newTaskImgCache[src];
+}
+
+(function preloadNewTaskSprites() {
+  Object.values(NEW_TASK_SPRITES.costumes).forEach(set => {
+    Object.values(set).forEach(src => getNewTaskImg(src));
+  });
+  Object.values(NEW_TASK_SPRITES.letters).forEach(src => getNewTaskImg(src));
+  Object.values(NEW_TASK_SPRITES.locker).forEach(src => getNewTaskImg(src));
+})();
+
+function isLockerDoorUnlocked() {
+  return Boolean(roomState && roomState.escape && roomState.escape.lockerDoorUnlocked);
+}
+
+function drawLockerDoorSprite(g, x, y, w = 64, h = 84) {
+  if (isLockerDoorUnlocked()) return false;
+  const img = getNewTaskImg(NEW_TASK_SPRITES.locker.door);
+  if (img && img.complete && img.naturalWidth > 0) {
+    g.drawImage(img, x, y, w, h);
+    return true;
+  }
+  return false;
+}
 
 // ============================================================================
 // 3. FLOOR PLAN: ZONES, WALLS, DESK BAYS & STATIONS (EXACT 2558x1600 PSD)
@@ -328,21 +404,25 @@ const CHRISTMAS_TREE_ZONE = {
 };
 
 const TASK_STATIONS = [
-  { id: "tree_decor",    title: "Decorate Christmas Tree",  room: "Central Hall",     x: 750,  y: 355,  w: 84, h: 84, color: "#16a34a", done: false, layerKey: "task_6_tree" },
-  { id: "gingerbread",   title: "Bake Cookies Batch",       room: "Break Room",       x: 335,  y: 65,   w: 64, h: 48, color: "#e11d48", done: false, layerKey: "task_5_cookies" },
-  { id: "wires",         title: "Fix Wiring [Chain 1A]",    room: "Manutenção",       x: 1140, y: 1185, w: 54, h: 48, color: "#d97706", done: false, chain: true, layerKey: "task_3_maint" },
-  { id: "pod4_safe",     title: "Lockers Safe [Chain 1B]",  room: "Lockers",          x: 1676, y: 1230, w: 52, h: 52, color: "#9333ea", done: false, chain: true, layerKey: "task_10_costumes" },
-  { id: "mainframe_key", title: "Keycard Lock [Chain 1C]",  room: "Northeast Bays",   x: 2228, y: 165,  w: 56, h: 52, color: "#eab308", done: false, chain: true, layerKey: "task_1_baia" },
-  { id: "who_am_i",      title: "Elf Scanner [Chain 2A]",   room: "Mini Auditório 1", x: 2024, y: 1168, w: 56, h: 48, color: "#ea580c", done: false, chain: true, layerKey: "task_2_aud" },
-  { id: "fuel_vault",    title: "Fuel Vault [Chain 2B]",    room: "Manutenção",       x: 1245, y: 1295, w: 52, h: 52, color: "#65a30d", done: false, chain: true, layerKey: "task_3_maint" },
-  { id: "badges",        title: "Unlock Guest Badges",      room: "Espaço Espera",    x: 1500, y: 135,  w: 64, h: 52, color: "#0284c7", done: false, layerKey: "task_9_letters" },
-  { id: "router",        title: "Holiday Trivia Relay",     room: "Sala Reunião 1",   x: 2295, y: 695,  w: 64, h: 52, color: "#4f46e5", done: false, layerKey: "task_4_reuniao" },
-  { id: "gifts",         title: "Secret Santa Riddles",     room: "Sala Reunião 3",   x: 252,  y: 1395, w: 64, h: 52, color: "#db2777", done: false, layerKey: "task_4_reuniao" },
-  { id: "fairy_lights",  title: "Hang Fairy Lights",        room: "Booth 2",          x: 1385, y: 1295, w: 52, h: 52, color: "#c026d3", done: false, layerKey: "task_8_cadeira" },
-  { id: "wrap_gifts",    title: "Wrap Secret Santa Gift",   room: "Sala Pequena",     x: 1190, y: 1460, w: 56, h: 52, color: "#ca8a04", done: false, layerKey: "task_13" },
-  { id: "tech_riddle",   title: "North Pole AI Diagnostic", room: "Mini Auditório 2", x: 2365, y: 1168, w: 56, h: 48, color: "#0d9488", done: false, layerKey: "task_2_aud" },
-  { id: "security_check",title: "Security Checkpoint",      room: "Security",         x: 1740, y: 1185, w: 56, h: 52, color: "#0284c7", done: false, layerKey: "task_14_security" }
+  { id: "tree_decor",      title: "Decorate Christmas Tree",       room: "Central Hall",     x: 750,  y: 355,  w: 84, h: 84, color: "#16a34a", done: false, layerKey: "task_6_tree" },
+  { id: "gingerbread",     title: "Bake Cookies Batch",            room: "Break Room",       x: 335,  y: 65,   w: 64, h: 48, color: "#e11d48", done: false, layerKey: "task_5_cookies" },
+  { id: "wires",           title: "Fix Wiring [Chain 1A]",         room: "Maintenance",       x: 1140, y: 1185, w: 54, h: 48, color: "#d97706", done: false, chain: true, layerKey: "task_3_maint" },
+  { id: "pod4_safe",       title: "Organizing Christmas Costumes", room: "Lockers",          x: 1676, y: 1230, w: 52, h: 52, color: "#9333ea", done: false, chain: true, layerKey: "task_10_costumes" },
+  { id: "mainframe_key",   title: "Keycard Lock [Chain 1C]",       room: "Northeast Bays",   x: 2228, y: 165,  w: 56, h: 52, color: "#eab308", done: false, chain: true, layerKey: "task_1_baia" },
+  { id: "who_am_i",        title: "Elf Scanner [Chain 2A]",        room: "Mini Auditório 1", x: 2024, y: 1168, w: 56, h: 48, color: "#ea580c", done: false, chain: true, layerKey: "task_2_aud" },
+  { id: "fuel_vault",      title: "Fuel Vault [Chain 2B]",         room: "Maintenance",       x: 1245, y: 1295, w: 52, h: 52, color: "#65a30d", done: false, chain: true, layerKey: "task_3_maint" },
+  { id: "letters_prep",    title: "Prepare Letters [1/2]",         room: "Storage Room",     x: 1500, y: 135,  w: 64, h: 52, color: "#0284c7", done: false, chain: true, layerKey: "task_9_letters" },
+  { id: "router",          title: "Holiday Trivia Relay",          room: "Meeting Room 1",   x: 2295, y: 695,  w: 64, h: 52, color: "#4f46e5", done: false, chain: true, layerKey: "task_4_reuniao" },
+  { id: "gifts",           title: "Secret Santa Riddles",          room: "Meeting Room 3",   x: 252,  y: 1395, w: 64, h: 52, color: "#db2777", done: false, chain: true, layerKey: "task_4_reuniao" },
+  { id: "fairy_lights",    title: "Hang Fairy Lights",             room: "Booth 2",          x: 1385, y: 1295, w: 52, h: 52, color: "#c026d3", done: false, layerKey: "task_8_cadeira" },
+  { id: "task_12_wrap",    title: "Wrap Gifts  (Task 12)",         room: "Small Room",     x: 1125, y: 1460, w: 56, h: 52, color: "#ca8a04", done: false, layerKey: "task_12" },
+  { id: "tech_riddle",     title: "North Pole AI Diagnostic",      room: "Mini-Auditorium 2", x: 2365, y: 1168, w: 56, h: 48, color: "#0d9488", done: false, chain: true, layerKey: "task_2_aud" },
+  { id: "letters_dispatch",title: "Send Letters [2/2]",            room: "Letter Terminal",  x: 1740, y: 1185, w: 56, h: 52, color: "#0284c7", done: false, chain: true, layerKey: "task_14_security" },
+  { id: "task_13_wrap",    title: "Wrap Gifts (Task 13)",          room: "Left Meeting Table",    x: 195,  y: 715,  w: 60, h: 54, color: "#eab308", done: false, layerKey: "task_13" },
+  { id: "locker_door", title: "Unlock Locker Door [Task 15]", room: "Lockers", x: 1605, y: 1146, w: 46, h: 40, color: "#f59e0b", done: false, chain: true, layerKey: "task_15_locker_door" },
 ];
+
+myPlayer.totalTasksCount = TASK_STATIONS.length;
 
 const CLUE_STATIONS = [];
 
@@ -591,6 +671,79 @@ let debugCollisions = false;
 let overviewZoomMode = false;
 
 // ============================================================================
+// 3C. 70% PARTICIPANT QUOTA & SLEIGH ALERT HELPERS (70% SHOWN ONLY TO GM)
+// ============================================================================
+function getAllParticipantsList() {
+  return [myPlayer, ...Object.values(remotePlayers)];
+}
+
+function getParticipantCompletionStats() {
+  const participants = getAllParticipantsList();
+  const totalParticipants = Math.max(1, participants.length);
+
+  let completedParticipants = 0;
+  participants.forEach(p => {
+    const doneCount = Number(p.tasksCompleted) || 0;
+    const reqCount = Math.max(1, Number(p.totalTasksCount) || TASK_STATIONS.length || 1);
+    if (doneCount >= reqCount) {
+      completedParticipants++;
+    }
+  });
+
+  const requiredFor70 = Math.max(1, Math.ceil(totalParticipants * 0.7));
+  const quotaMet = completedParticipants >= requiredFor70;
+
+  return {
+    totalParticipants,
+    completedParticipants,
+    requiredFor70,
+    quotaMet
+  };
+}
+
+function evaluateChristmasLaunchEligibility() {
+  const stats = getParticipantCompletionStats();
+  const esc = roomState.escape;
+  const minimumMet = stats.quotaMet;
+  const canLaunchNormally = esc.mainframeUnlocked && esc.fuelRestored && minimumMet;
+  return {
+    ...stats,
+    minimumMet,
+    canLaunchNormally
+  };
+}
+
+function updateSleighAlertBanner() {
+  const banner = document.getElementById("sleigh-alert-banner");
+  if (!banner) return;
+
+  const lobbyEl = document.getElementById("lobby-overlay");
+  const inLobby = lobbyEl && !lobbyEl.classList.contains("hidden");
+  const stats = getParticipantCompletionStats();
+  const launched = Boolean(roomState.escape && roomState.escape.sleighLaunched);
+
+  if (!inLobby && hasJoinedWorld && !launched && stats.minimumMet) {
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
+}
+
+function renderGMQuotaStatus() {
+  const box = document.getElementById("gm-quota-status");
+  if (!box || !gmAuthenticated) return;
+
+  const stats = getParticipantCompletionStats();
+  const pctDone = Math.round((stats.completedParticipants / stats.totalParticipants) * 100);
+
+  box.innerHTML = `
+    <div style="font-weight:900;color:#facc15;margin-bottom:4px;">📊 Controle Interno GM — Regra dos 70%</div>
+    <div>Participantes com todas as tasks concluídas: <strong>${stats.completedParticipants} / ${stats.totalParticipants}</strong> (${pctDone}%)</div>
+    <div>Mínimo exigido (70%): <strong>${stats.requiredFor70} participante(s)</strong> — <strong style="color:${stats.quotaMet ? "#4ade80" : "#fca5a5"}">${stats.quotaMet ? "META ATINGIDA ✅" : "AGUARDANDO ⏳"}</strong></div>
+  `;
+}
+
+// ============================================================================
 // 4. CHARACTER CREATOR, HAIR COLOR & LIVE PREVIEW
 // ============================================================================
 function buildSwatches(containerId, list, currentVal, onSelect) {
@@ -675,6 +828,7 @@ if (joinBtn) {
   joinBtn.onclick = () => {
     const rawName = (document.getElementById("player-name")?.value || "").trim();
     myPlayer.name = rawName || "Intern_" + Math.floor(Math.random() * 99);
+    myPlayer.totalTasksCount = TASK_STATIONS.length;
 
     document.getElementById("lobby-overlay")?.classList.add("hidden");
     document.getElementById("hud-top")?.classList.remove("hidden");
@@ -693,6 +847,8 @@ if (joinBtn) {
     } else {
       syncMyPosition(true);
     }
+    updateHudProgress();
+    updateSleighAlertBanner();
   };
 }
 
@@ -731,17 +887,39 @@ function updateEscapeState(patch) {
   }
 }
 
+function triggerChristmasLaunch({ fromGM = false } = {}) {
+  if (roomState.escape.sleighLaunched) return;
+
+  updateEscapeState({ sleighLaunched: true });
+  spawnConfetti();
+  updateSleighAlertBanner();
+
+  const winMsg = fromGM
+    ? `🚀👑 FAIL-SAFE ATIVADO POR GM (${myPlayer.name})! O Trenó do Natal foi lançado e o Natal está salvo!`
+    : `🎅🚀 CHRISTMAS IS SAVED! ${myPlayer.name} & the iXp Crew launched Santa's Sleigh!`;
+
+  showToast(winMsg);
+  pushSystemEvent(winMsg);
+  if (isFirebaseReady) {
+    db.ref("roomState/lastToast").set(winMsg);
+  }
+}
+
 function teleportAllToLobby() {
   closeTaskModal();
   showFullMap = false;
   overviewZoomMode = false;
   TASK_STATIONS.forEach(s => (s.done = false));
+  myPlayer.tasksCompleted = 0;
+  myPlayer.totalTasksCount = TASK_STATIONS.length;
   confetti = [];
   myPlayer.x = LOBBY_SPAWN.x + (Math.random() - 0.5) * 60;
   myPlayer.y = LOBBY_SPAWN.y + (Math.random() - 0.5) * 60;
   myPlayer.moving = false;
   syncMyPosition(true);
   renderTaskSidebar();
+  updateHudProgress();
+  updateSleighAlertBanner();
 }
 
 function connectMultiplayer() {
@@ -763,6 +941,8 @@ function connectMultiplayer() {
     const gmCountEl = document.getElementById("gm-players-count");
     if (onlineEl) onlineEl.textContent = `👥 ${count} online`;
     if (gmCountEl) gmCountEl.textContent = count;
+    if (gmAuthenticated) renderGMQuotaStatus();
+    updateSleighAlertBanner();
   });
 
   db.ref("chatMessages").limitToLast(60).on("child_added", snap => {
@@ -788,6 +968,7 @@ function connectMultiplayer() {
         resetAt: data.resetAt || 0,
         coopSolved: data.coopSolved || { fridge: false, servers: false },
         cipherSolved: !!data.cipherSolved,
+        lettersPrepared: !!data.lettersPrepared,
         gmUnlockedDoors: {
           ...createDefaultHallDoorsState(),
           ...(data.gmUnlockedDoors || {})
@@ -811,6 +992,7 @@ function connectMultiplayer() {
       }
       renderTaskSidebar();
       updateHudProgress();
+      updateSleighAlertBanner();
     } else {
       db.ref("roomState").set(roomState);
     }
@@ -874,6 +1056,17 @@ function incrementGlobalProgress(points, toastMsg) {
 }
 
 function updateHudProgress() {
+  const personalTotal = Math.max(1, TASK_STATIONS.length);
+  const personalDone = TASK_STATIONS.filter(s => s.done).length;
+  myPlayer.tasksCompleted = personalDone;
+  myPlayer.totalTasksCount = personalTotal;
+
+  const personalPct = Math.max(0, Math.min(100, Math.round((personalDone / personalTotal) * 100)));
+  const personalFillEl = document.getElementById("personal-progress-fill");
+  const personalTextEl = document.getElementById("personal-progress-text");
+  if (personalFillEl) personalFillEl.style.width = personalPct + "%";
+  if (personalTextEl) personalTextEl.textContent = `${personalPct}% (${personalDone}/${personalTotal})`;
+
   const goal = Math.max(1, roomState.totalGoal || 22);
   const clampedCount = Math.max(0, Math.min(goal, Number(roomState.completedCount) || 0));
   roomState.completedCount = clampedCount;
@@ -882,6 +1075,9 @@ function updateHudProgress() {
   const textEl = document.getElementById("progress-text");
   if (fillEl) fillEl.style.width = pct + "%";
   if (textEl) textEl.textContent = `${pct}% (${clampedCount}/${goal})`;
+
+  if (gmAuthenticated) renderGMQuotaStatus();
+  updateSleighAlertBanner();
 }
 
 function showToast(msg) {
@@ -1089,7 +1285,7 @@ function collidesWithWalls(nx, ny) {
 }
 
 function getStationBox(station) {
-  if (station && station.layerKey) {
+  if (station && station.layerKey && ASSET_ENGINE.getLayerBoundsByKey(station.layerKey, 4)) {
     const bounds = ASSET_ENGINE.getLayerBoundsByKey(station.layerKey, 4);
     if (bounds) {
       return {
@@ -1184,6 +1380,7 @@ function tryInteract() {
     const joinBtnEl = document.getElementById("btn-join");
     if (joinBtnEl) joinBtnEl.textContent = "Save Character & Return 🚀";
     document.getElementById("lobby-overlay")?.classList.remove("hidden");
+    updateSleighAlertBanner();
   } else if (target.type === "launch") {
     openLaunchConsoleModal();
   } else if (target.type === "clue") {
@@ -1196,7 +1393,7 @@ function tryInteract() {
 }
 
 function checkCoopZones() {
-  const allPlayers = [myPlayer, ...Object.values(remotePlayers)];
+  const allPlayers = getAllParticipantsList();
   COOP_ZONES.forEach(zone => {
     if (roomState.coopSolved[zone.id]) return;
     let activePads = 0;
@@ -1214,7 +1411,6 @@ function checkCoopZones() {
     }
   });
 }
-
 // ============================================================================
 // 7. AMONG US ESCAPE ROOM TASKS, RIDDLES & CHAINED PUZZLES
 // ============================================================================
@@ -1239,6 +1435,11 @@ function clearActiveMiniGame() {
   if (c && c._cleanup) {
     c._cleanup();
     c._cleanup = null;
+  }
+  const bodyEl = document.getElementById("modal-body");
+  if (bodyEl && bodyEl._cleanup) {
+    bodyEl._cleanup();
+    bodyEl._cleanup = null;
   }
 }
 
@@ -1540,8 +1741,10 @@ function renderTaskSidebar() {
     invBox.innerHTML = `
       <strong style="color:#facc15;">🎒 TEAM ESCAPE INVENTORY</strong><br/>
 - Lockers Safe PIN: <strong>${esc.wiresRevealed ? esc.safeCode : "??? (Fix Wiring)"}</strong><br/>
+- Locker Door: <strong>${esc.lockerDoorUnlocked ? "🔓 OPEN" : "🔒 CLOSED"}</strong><br/>
 - Golden Server Key: <strong>${esc.goldenKeyCollected ? "🔑 COLLECTED" : "🔒 Locked in Lockers"}</strong><br/>
 - Fuel Tank Color: <strong>${esc.scannerRevealed ? esc.fuelColor : "??? (Auditório 1)"}</strong><br/>
+- Holiday Letters: <strong>${roomState.lettersPrepared ? "✉️ READY TO SEND" : "📦 Prep in Storage"}</strong><br/>
 - Hall Doors (GM): <strong>${unlockedHallCount}/${HALL_RED_DOORS.length} Open</strong><br/>
 - Full Map / Radar: <strong>[P] Overview · [M] Radar</strong>
     `;
@@ -1607,14 +1810,15 @@ function openLaunchConsoleModal() {
   const modal = document.getElementById("task-modal");
   if (!modal) return;
   document.getElementById("modal-title").textContent = "🚀 North Pole Sleigh Launch Console";
-  document.getElementById("modal-desc").textContent = "Complete all Escape Room locks and gather 2+ interns at the Sleigh Console to launch!";
+  document.getElementById("modal-desc").textContent = "Complete all Escape Room locks and ensure the crew is ready at the Sleigh Console to launch!";
 
   const esc = roomState.escape;
-  const goalReached = roomState.completedCount >= roomState.totalGoal;
-  const allLocksReady = esc.mainframeUnlocked && esc.fuelRestored && goalReached;
+  const elig = evaluateChristmasLaunchEligibility();
+  const crewTasksOk = elig.minimumMet;
+  const allLocksReady = esc.mainframeUnlocked && esc.fuelRestored && crewTasksOk;
 
   const launchBox = getStationBox(LAUNCH_CONSOLE);
-  const allPlayers = [myPlayer, ...Object.values(remotePlayers)];
+  const allPlayers = getAllParticipantsList();
   const nearbyCount = allPlayers.filter(p => Math.hypot(p.x - launchBox.cx, p.y - launchBox.cy) < 120).length;
   const minRequired = isFirebaseReady && Object.keys(remotePlayers).length > 0 ? 2 : 1;
 
@@ -1624,7 +1828,7 @@ function openLaunchConsoleModal() {
       <div style="background:#090d16;padding:14px;border-radius:10px;display:flex;flex-direction:column;gap:8px;font-weight:800;font-size:0.95rem;">
         <div>${esc.mainframeUnlocked ? "✅" : "🔒"} Chain 1: Golden Key & Northeast Bays Mainframe</div>
         <div>${esc.fuelRestored ? "✅" : "🔒"} Chain 2: Elf Scanner & Manutenção Fuel Vault</div>
-        <div>${goalReached ? "✅" : "🔒"} Office Readiness: ${roomState.completedCount} / ${roomState.totalGoal} pts</div>
+        <div>${crewTasksOk ? "✅" : "🔒"} Crew Holiday Tasks: ${crewTasksOk ? "Completed" : "In Progress"}</div>
         <div style="color:#38bdf8;">👥 Crew at Sleigh Pad: ${nearbyCount} / ${minRequired} required</div>
       </div>
       <button id="btn-launch-sleigh" class="btn-primary" style="font-size:1.15rem;padding:16px;opacity:${allLocksReady && nearbyCount >= minRequired ? "1" : "0.45"};">
@@ -1642,14 +1846,932 @@ function openLaunchConsoleModal() {
       body.classList.add("shake-anim");
       return;
     }
-    updateEscapeState({ sleighLaunched: true });
-    spawnConfetti();
+    triggerChristmasLaunch({ fromGM: false });
     body.innerHTML = `<div class="clue-note" style="background:#14532d;color:#facc15;font-size:1.45rem;">🎅🚀 CHRISTMAS IS SAVED!<br/><span style="font-size:1.05rem;color:#fff;">Santa's Sleigh has launched into the night sky!</span></div>`;
-    const winMsg = `🎅🚀 MISSION ACCOMPLISHED! ${myPlayer.name} & the iXp Crew launched Santa's Sleigh!`;
-    showToast(winMsg);
-    pushSystemEvent(winMsg);
-    if (isFirebaseReady) db.ref("roomState/lastToast").set(winMsg);
     activeEndTimeout = setTimeout(closeTaskModal, 3200);
+  };
+}
+
+function renderGiftWrappingGame(station, desc, body) {
+  desc.textContent = "Drag the materials onto the conveyor box in order: 1. Red Foil → 2. Gold Ribbon → 3. Gift Tag:";
+  const wrap = document.createElement("div");
+  wrap.className = "drag-canvas-stage";
+  const c = document.createElement("canvas");
+  c.width = 780;
+  c.height = 380;
+  wrap.appendChild(c);
+  body.appendChild(wrap);
+
+  const fx = createParticleSystem();
+  const materials = [
+    { step: 0, icon: "🟥", label: "1. RED FOIL",    homeX: 150, homeY: 92,  x: 150, y: 92,  scale: 1, used: false },
+    { step: 1, icon: "🎀", label: "2. GOLD RIBBON", homeX: 150, homeY: 190, x: 150, y: 190, scale: 1, used: false },
+    { step: 2, icon: "🏷️", label: "3. NAME TAG",    homeX: 150, homeY: 288, x: 150, y: 288, scale: 1, used: false }
+  ];
+  let currentStep = 0;
+  let draggingMat = null;
+  let pointerPos = { x: 0, y: 0 };
+  let boxBounce = 0;
+  let winStart = 0;
+
+  bindPointerDrag(c, {
+    onDown(pt) {
+      if (winStart > 0) return;
+      draggingMat = materials.find(m => !m.used && Math.abs(pt.x - m.x) < 95 && Math.abs(pt.y - m.y) < 32) || null;
+      if (draggingMat) pointerPos = pt;
+    },
+    onMove(pt) {
+      if (draggingMat) pointerPos = pt;
+    },
+    onUp() {
+      if (!draggingMat) return;
+      const onBox = draggingMat.x > 340 && draggingMat.x < 710 && draggingMat.y > 40 && draggingMat.y < 325;
+      if (onBox && draggingMat.step === currentStep) {
+        draggingMat.used = true;
+        currentStep++;
+        boxBounce = 1;
+        fx.burst(525, 175, "#facc15", 26);
+      }
+      draggingMat = null;
+    }
+  });
+
+  function animateWrap() {
+    const g = c.getContext("2d");
+    const rollerOffset = (Date.now() * 0.05) % 36;
+    g.clearRect(0, 0, c.width, c.height);
+
+    drawAmongUsPanel(g, 14, 14, 752, 352, "#1e293b", true);
+
+    g.fillStyle = "#0f172a";
+    g.strokeStyle = "#090d16";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(330, 232, 390, 48, 22);
+    g.fill();
+    g.stroke();
+
+    for (let rx = 355; rx <= 695; rx += 42) {
+      g.fillStyle = "#64748b";
+      g.beginPath();
+      g.arc(rx, 256, 12, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    g.fillStyle = "#facc15";
+    for (let mx = 350 + rollerOffset; mx < 690; mx += 36) {
+      g.fillRect(mx, 234, 10, 4);
+    }
+
+    boxBounce *= 0.85;
+    const bScale = 1 + boxBounce * 0.16;
+    g.save();
+    g.translate(525, 175);
+    g.scale(bScale, bScale);
+
+    g.fillStyle = currentStep === 0 ? "#b45309" : "#dc2626";
+    g.strokeStyle = "#090d16";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(-70, -45, 140, 100, 10);
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = currentStep === 0 ? "#d97706" : "#ef4444";
+    g.beginPath();
+    g.roundRect(-78, -64, 156, 26, 6);
+    g.fill();
+    g.stroke();
+
+    if (currentStep >= 2) {
+      g.fillStyle = "#facc15";
+      g.fillRect(-14, -64, 28, 119);
+      g.strokeRect(-14, -64, 28, 119);
+      g.beginPath();
+      g.ellipse(-20, -76, 20, 11, -0.3, 0, Math.PI * 2);
+      g.ellipse(20, -76, 20, 11, 0.3, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+
+    if (currentStep >= 3) {
+      g.save();
+      g.translate(42, -44);
+      g.rotate(0.25);
+      g.fillStyle = "#fef08a";
+      g.beginPath();
+      g.roundRect(0, 0, 50, 28, 5);
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#090d16";
+      g.font = "900 11px sans-serif";
+      g.fillText("VIP 🎄", 25, 18);
+      g.restore();
+    }
+    g.restore();
+
+    const statusLabels = [
+      "STEP 1: DRAG RED FOIL TO BOX",
+      "STEP 2: DRAG GOLD RIBBON TO BOX",
+      "STEP 3: DRAG NAME TAG TO BOX",
+      "GIFT READY FOR DISPATCH!"
+    ];
+    g.fillStyle = "#f8fafc";
+    g.font = "900 14px sans-serif";
+    g.textAlign = "center";
+    g.fillText(statusLabels[currentStep], 525, 315);
+
+    materials.forEach(m => {
+      if (m.used) return;
+      const destX = draggingMat === m ? pointerPos.x : m.homeX;
+      const destY = draggingMat === m ? pointerPos.y : m.homeY;
+      const destS = draggingMat === m ? 1.12 : 1;
+      m.x += (destX - m.x) * 0.32;
+      m.y += (destY - m.y) * 0.32;
+      m.scale += (destS - m.scale) * 0.25;
+
+      g.save();
+      g.translate(m.x, m.y);
+      g.scale(m.scale, m.scale);
+      g.fillStyle = m.step === currentStep ? "#334155" : "#0f172a";
+      g.strokeStyle = "#090d16";
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.roundRect(-98, -28, 196, 56, 12);
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#fff";
+      g.font = "900 14px sans-serif";
+      g.fillText(`${m.icon} ${m.label}`, 0, 5);
+      g.restore();
+    });
+
+    fx.updateAndDraw(g);
+
+    if (currentStep === 3) {
+      if (!winStart) winStart = Date.now();
+      const elapsed = (Date.now() - winStart) / 3000;
+      drawTaskCompletedBanner(g, c.width, c.height, elapsed);
+      if (elapsed >= 1) {
+        completeTask(station);
+        return;
+      }
+    }
+    activeMiniGameRaf = requestAnimationFrame(animateWrap);
+  }
+  activeMiniGameRaf = requestAnimationFrame(animateWrap);
+}
+
+function renderLockerDoorPanelGame(station, desc, body) {
+  const esc = roomState.escape || {};
+  const expectedPin = String(esc.safeCode || "").trim();
+  const alreadyUnlocked = Boolean(esc.lockerDoorUnlocked);
+
+  desc.textContent = alreadyUnlocked
+    ? "Locker door is already open! Proceed to Organizing Christmas Costumes."
+    : "Type the Lockers Safe PIN using the keypad below.";
+
+  const shell = document.createElement("div");
+  shell.style.cssText = "max-width:340px;margin:0 auto;width:100%;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;";
+  body.appendChild(shell);
+
+  if (alreadyUnlocked) {
+    shell.innerHTML = `
+      <div class="clue-note" style="background:#14532d;color:#4ade80;width:100%;">
+        🔓 LOCKER DOOR UNLOCKED!
+      </div>
+    `;
+    activeEndTimeout = setTimeout(() => completeTask(station), 1200);
+    return;
+  }
+
+  const pinHint = (!esc.wiresRevealed || !expectedPin)
+    ? `<div style="font-size:0.82rem;color:#fca5a5;font-weight:700;">⚠️ Wiring PIN not revealed yet (complete Fix Wiring [Chain 1A] for real code).</div>`
+    : `<div style="font-size:0.82rem;color:#86efac;font-weight:700;">✅ Safe PIN revealed from Wiring.</div>`;
+
+  shell.innerHTML = `
+    ${pinHint}
+    <div id="locker-keypad-display" style="width:100%;padding:10px 12px;border-radius:10px;border:2px solid #facc15;background:#090d16;color:#facc15;font-size:1.5rem;font-weight:900;letter-spacing:8px;">----</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;">
+      ${["1","2","3","4","5","6","7","8","9","CLR","0","OK"].map(k => `
+        <button type="button" data-key="${k}" class="sortable-item" style="justify-content:center;padding:12px 0;font-size:1.05rem;font-weight:900;">${k}</button>
+      `).join("")}
+    </div>
+    <div id="locker-door-feedback" style="min-height:20px;font-size:0.9rem;font-weight:800;color:#fca5a5;"></div>
+  `;
+
+  const display = shell.querySelector("#locker-keypad-display");
+  const feedback = shell.querySelector("#locker-door-feedback");
+  let typedPin = "";
+
+  const syncDisplay = () => {
+    display.textContent = typedPin || "----";
+  };
+
+  shell.querySelectorAll("[data-key]").forEach(btn => {
+    btn.onclick = () => {
+      const key = btn.getAttribute("data-key");
+      if (key === "CLR") {
+        typedPin = "";
+        feedback.textContent = "";
+        syncDisplay();
+        return;
+      }
+      if (key === "OK") {
+        if (!expectedPin || typedPin.trim() !== expectedPin) {
+          feedback.textContent = "❌ Wrong PIN.";
+          typedPin = "";
+          syncDisplay();
+          return;
+        }
+        updateEscapeState({ lockerDoorUnlocked: true });
+        if (typeof isFirebaseReady !== "undefined" && isFirebaseReady && typeof db !== "undefined") {
+          db.ref("roomState/escape/lockerDoorUnlocked").set(true);
+        }
+        feedback.style.color = "#4ade80";
+        feedback.textContent = "🔓 Unlocked!";
+        activeEndTimeout = setTimeout(() => completeTask(station), 1200);
+        return;
+      }
+      if (typedPin.length < 8) {
+        typedPin += key;
+        syncDisplay();
+      }
+    };
+  });
+}
+
+function renderCostumeMatchGame(station, desc, body) {
+  desc.textContent = "Drag the items from the Locker to the corresponding slot for each outfit (or click on the item and the slot)!";
+
+  const costumes = [
+    { id: "santa",    label: "🎅 Santa Claus",   accent: "#ef4444" },
+    { id: "elf",      label: "🧝 Christmas Elf", accent: "#22c55e" },
+    { id: "reindeer", label: "🦌 Reindeer",      accent: "#f59e0b" },
+    { id: "grinch",   label: "💚 Grinch",        accent: "#84cc16" }
+  ];
+
+  const slots = [
+    { key: "hat",   label: "Hat" },
+    { key: "shirt", label: "Coat" },
+    { key: "pants", label: "Pants" },
+    { key: "shoes", label: "Shoes" }
+  ];
+
+  const poolPieces = [];
+  costumes.forEach(c => {
+    slots.forEach(s => {
+      const spriteSrc = NEW_TASK_SPRITES.costumes[c.id][s.key];
+      poolPieces.push({
+        id: `${c.id}_${s.key}`,
+        costumeId: c.id,
+        costumeLabel: c.label,
+        slotKey: s.key,
+        slotLabel: s.label,
+        spriteSrc,
+        accent: c.accent,
+        matched: false
+      });
+    });
+  });
+  poolPieces.sort(() => Math.random() - 0.5);
+
+  let selectedPieceId = null;
+  let solved = false;
+  let activeDrag = null;
+
+  const shell = document.createElement("div");
+  shell.className = "rack-shell";
+  shell.style.cssText = "max-width:980px;margin:0 auto;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;";
+  body.appendChild(shell);
+
+  const statusBar = document.createElement("div");
+  statusBar.style.cssText = "background:#090d16;color:#facc15;padding:10px 14px;border-radius:10px;font-weight:900;font-size:0.9rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;";
+  shell.appendChild(statusBar);
+
+  const groupsGrid = document.createElement("div");
+  groupsGrid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;";
+  shell.appendChild(groupsGrid);
+
+  const rackTitle = document.createElement("div");
+  rackTitle.style.cssText = "font-size:0.84rem;font-weight:800;color:#e2e8f0;";
+  rackTitle.textContent = "Items in the Locker (drag to the slot or click to select):";
+  shell.appendChild(rackTitle);
+
+  const poolGrid = document.createElement("div");
+  poolGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;padding-right:0;";
+  shell.appendChild(poolGrid);
+
+  const ghost = document.createElement("div");
+  ghost.style.cssText = `
+    position:fixed;left:0;top:0;z-index:9999;pointer-events:none;display:none;
+    transform:translate(-50%,-50%) scale(1.06);
+    background:rgba(15,23,42,0.95);border:3px solid #facc15;border-radius:12px;
+    padding:6px 8px;box-shadow:0 12px 28px rgba(0,0,0,0.55);
+    flex-direction:column;align-items:center;gap:4px;
+  `;
+  const ghostImg = document.createElement("img");
+  ghostImg.style.cssText = "width:76px;height:76px;object-fit:contain;";
+  const ghostLabel = document.createElement("span");
+  ghostLabel.style.cssText = "font-size:0.72rem;font-weight:900;color:#facc15;white-space:nowrap;";
+  ghost.appendChild(ghostImg);
+  ghost.appendChild(ghostLabel);
+  document.body.appendChild(ghost);
+
+  function attachSpriteFallback(imgEl, pieceObj) {
+    imgEl.onerror = () => {
+      if (imgEl.dataset.fallbackApplied) return;
+      imgEl.dataset.fallbackApplied = "1";
+      const fallbackSvg = encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+          <rect width="96" height="96" rx="14" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+          <text x="48" y="44" text-anchor="middle" fill="#facc15" font-size="13" font-family="sans-serif" font-weight="900">${pieceObj.costumeId.toUpperCase()}</text>
+          <text x="48" y="66" text-anchor="middle" fill="#e2e8f0" font-size="12" font-family="sans-serif" font-weight="700">${pieceObj.slotLabel}</text>
+        </svg>`
+      );
+      imgEl.src = `data:image/svg+xml,${fallbackSvg}`;
+    };
+  }
+
+  function tryPlacePieceOnSlot(pieceId, costumeId, slotKey) {
+    if (solved) return false;
+    const piece = poolPieces.find(p => p.id === pieceId);
+    if (!piece || piece.matched) return false;
+
+    if (piece.costumeId === costumeId && piece.slotKey === slotKey) {
+      piece.matched = true;
+      selectedPieceId = null;
+
+      if (poolPieces.every(p => p.matched) && !station.done) {
+        updateEscapeState({ safeOpened: true, goldenKeyCollected: true });
+        pushSystemEvent(`🎄 ${myPlayer.name} organized all Christmas costumes in the Locker and found the GOLDEN SERVER KEY!`);
+      }
+      refreshUI();
+
+      if (poolPieces.every(p => p.matched) && !solved) {
+        solved = true;
+        ghost.style.display = "none";
+        shell.innerHTML = `
+          <div class="clue-note" style="background:#14532d;color:#facc15;">
+            🎄 ORGANIZED COSTUMES & GOLDEN KEY COLLECTED!<br/>
+            <span style="font-size:1rem;color:#ffffff;">Santa Claus, Christmas Elf, Reindeer and Grinch Ready!</span>
+          </div>
+        `;
+        activeEndTimeout = setTimeout(() => completeTask(station), 2400);
+      }
+      return true;
+    }
+
+    selectedPieceId = null;
+    shell.classList.remove("shake-anim");
+    void shell.offsetWidth;
+    shell.classList.add("shake-anim");
+    refreshUI();
+    return false;
+  }
+
+  const onWindowPointerMove = e => {
+    if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+    const dx = e.clientX - activeDrag.startX;
+    const dy = e.clientY - activeDrag.startY;
+    if (Math.hypot(dx, dy) > 6) activeDrag.moved = true;
+    if (!activeDrag.moved) return;
+
+    ghost.style.display = "flex";
+    ghost.style.left = `${e.clientX}px`;
+    ghost.style.top = `${e.clientY}px`;
+  };
+
+  const onWindowPointerUp = e => {
+    if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+    const dragInfo = activeDrag;
+    activeDrag = null;
+    ghost.style.display = "none";
+
+    if (!dragInfo.moved) {
+      selectedPieceId = selectedPieceId === dragInfo.pieceId ? null : dragInfo.pieceId;
+      refreshUI();
+      return;
+    }
+
+    const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+    const slotEl = targetEl ? targetEl.closest("[data-costume-id][data-slot-key]") : null;
+    if (slotEl) {
+      tryPlacePieceOnSlot(
+        dragInfo.pieceId,
+        slotEl.getAttribute("data-costume-id"),
+        slotEl.getAttribute("data-slot-key")
+      );
+    }
+  };
+
+  window.addEventListener("pointermove", onWindowPointerMove);
+  window.addEventListener("pointerup", onWindowPointerUp);
+  window.addEventListener("pointercancel", onWindowPointerUp);
+
+  body._cleanup = () => {
+    window.removeEventListener("pointermove", onWindowPointerMove);
+    window.removeEventListener("pointerup", onWindowPointerUp);
+    window.removeEventListener("pointercancel", onWindowPointerUp);
+    if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+  };
+
+  function refreshUI() {
+    const matchedCount = poolPieces.filter(p => p.matched).length;
+    statusBar.innerHTML = `
+      <span>${selectedPieceId ? "🎯 Click on the correct slot for Hat, Coat, Pants, or Shoes!" : "🧩 Drag or select an item from the Locker"}</span>
+      <span style="color:#4ade80;">ORGANIZED: ${matchedCount} / ${poolPieces.length}</span>
+    `;
+
+    groupsGrid.innerHTML = "";
+    costumes.forEach(c => {
+      const box = document.createElement("div");
+      box.style.cssText = "background:#0f172a;border:3px solid #090d16;border-radius:12px;padding:8px;min-width:0;";
+      box.innerHTML = `<div style="font-weight:900;font-size:0.9rem;color:${c.accent};margin-bottom:6px;">${c.label}</div>`;
+
+      const miniRow = document.createElement("div");
+      miniRow.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;";
+
+      slots.forEach(s => {
+        const placed = poolPieces.find(p => p.costumeId === c.id && p.slotKey === s.key && p.matched);
+        const spriteSrc = NEW_TASK_SPRITES.costumes[c.id][s.key];
+
+        const slotBtn = document.createElement("button");
+        slotBtn.type = "button";
+        slotBtn.setAttribute("data-costume-id", c.id);
+        slotBtn.setAttribute("data-slot-key", s.key);
+        slotBtn.style.cssText = `
+          padding:6px 4px;
+          border-radius:10px;
+          border:2.5px solid ${placed ? "#22c55e" : "#1e293b"};
+          background:${placed ? "#052e16" : "#1e293b"};
+          color:${placed ? "#86efac" : "#cbd5e1"};
+          cursor:pointer;
+          display:flex;
+          flex-direction:column;
+          align-items:center;
+          gap:4px;
+          min-height:98px;
+          min-width:0;
+        `;
+
+        const img = document.createElement("img");
+        img.src = spriteSrc;
+        img.alt = `${c.label} - ${s.label}`;
+        img.style.cssText = `
+          width:60px;
+          height:60px;
+          object-fit:contain;
+          opacity:${placed ? "1" : "0.24"};
+          filter:${placed ? "drop-shadow(0 2px 6px rgba(34,197,94,0.45))" : "grayscale(100%)"};
+          pointer-events:none;
+        `;
+        attachSpriteFallback(img, { costumeId: c.id, slotLabel: s.label });
+
+        const lbl = document.createElement("span");
+        lbl.style.cssText = "font-size:0.7rem;font-weight:900;line-height:1.1;text-align:center;";
+        lbl.textContent = placed ? `✅ ${s.label}` : s.label;
+
+        slotBtn.appendChild(img);
+        slotBtn.appendChild(lbl);
+
+        slotBtn.onclick = () => {
+          if (solved || placed || !selectedPieceId) return;
+          tryPlacePieceOnSlot(selectedPieceId, c.id, s.key);
+        };
+        miniRow.appendChild(slotBtn);
+      });
+
+      box.appendChild(miniRow);
+      groupsGrid.appendChild(box);
+    });
+
+    poolGrid.innerHTML = "";
+    poolPieces.forEach(p => {
+      if (p.matched) return;
+      const isSel = selectedPieceId === p.id;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.style.cssText = `
+        padding:8px 6px;
+        border-radius:12px;
+        border:3px solid ${isSel ? "#facc15" : "#090d16"};
+        background:${isSel ? "#1d4ed8" : "#1e293b"};
+        color:#fff;
+        cursor:grab;
+        touch-action:none;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        gap:4px;
+        min-width:0;
+        box-shadow:${isSel ? "0 0 14px rgba(250,204,21,0.55)" : "0 4px 10px rgba(0,0,0,0.35)"};
+      `;
+
+      const img = document.createElement("img");
+      img.src = p.spriteSrc;
+      img.alt = `${p.costumeLabel} ${p.slotLabel}`;
+      img.style.cssText = "width:70px;height:70px;object-fit:contain;pointer-events:none;";
+      attachSpriteFallback(img, p);
+
+      const tag = document.createElement("span");
+      tag.style.cssText = "font-size:0.7rem;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;";
+      tag.textContent = `${p.costumeLabel.split(" ")[0]} ${p.slotLabel}`;
+
+      btn.appendChild(img);
+      btn.appendChild(tag);
+
+      btn.addEventListener("pointerdown", e => {
+        if (solved || (e.button !== 0 && e.pointerType === "mouse")) return;
+        e.preventDefault();
+        activeDrag = {
+          pieceId: p.id,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          moved: false
+        };
+        ghostImg.src = p.spriteSrc;
+        attachSpriteFallback(ghostImg, p);
+        ghostLabel.textContent = `${p.costumeLabel.split(" ")[0]} ${p.slotLabel}`;
+      });
+
+      poolGrid.appendChild(btn);
+    });
+  }
+
+  refreshUI();
+}
+
+function renderLettersPrepGame(station, desc, body) {
+  desc.textContent = "Storage Room — Drag the Stamp and Wax Seal onto all 6 Letters, then drop them into the Shipping Box!";
+
+  const wrap = document.createElement("div");
+  wrap.className = "drag-canvas-stage";
+  const c = document.createElement("canvas");
+  c.width = 920;
+  c.height = 460;
+  wrap.appendChild(c);
+  body.appendChild(wrap);
+
+  const fx = createParticleSystem();
+  const stampTool = { x: 86, y: 135, r: 52 };
+  const waxTool   = { x: 86, y: 310, r: 52 };
+  const boxRect   = { x: 645, y: 95, w: 250, h: 315 };
+
+  const colsX = [255, 445];
+  const rowsY = [105, 230, 355];
+  const letters = Array.from({ length: 6 }, (_, i) => {
+    const homeX = colsX[i % 2];
+    const homeY = rowsY[Math.floor(i / 2)];
+    return {
+      id: i + 1,
+      label: `Letter #${i + 1}`,
+      x: homeX,
+      y: homeY,
+      homeX,
+      homeY,
+      stamped: false,
+      sealed: false,
+      boxed: false
+    };
+  });
+
+  let draggingMode = null;
+  let draggingLetter = null;
+  let pointer = { x: 0, y: 0 };
+  let boxPulse = 0;
+  let winStart = 0;
+
+  const isLetterReady = l => l.stamped && l.sealed;
+  const isOverBox = (x, y) =>
+    x >= boxRect.x - 16 &&
+    x <= boxRect.x + boxRect.w + 16 &&
+    y >= boxRect.y - 16 &&
+    y <= boxRect.y + boxRect.h + 16;
+
+  bindPointerDrag(c, {
+    onDown(pt) {
+      if (winStart > 0) return;
+      if (Math.hypot(pt.x - stampTool.x, pt.y - stampTool.y) < stampTool.r) {
+        draggingMode = "stamp";
+        pointer = pt;
+        return;
+      }
+      if (Math.hypot(pt.x - waxTool.x, pt.y - waxTool.y) < waxTool.r) {
+        draggingMode = "wax";
+        pointer = pt;
+        return;
+      }
+      for (let i = letters.length - 1; i >= 0; i--) {
+        const l = letters[i];
+        if (!l.boxed && Math.abs(pt.x - l.x) < 72 && Math.abs(pt.y - l.y) < 52) {
+          draggingMode = "letter";
+          draggingLetter = l;
+          pointer = pt;
+          return;
+        }
+      }
+    },
+    onMove(pt) {
+      if (!draggingMode) return;
+      pointer = pt;
+
+      if (draggingMode === "stamp") {
+        letters.forEach(l => {
+          if (!l.boxed && !l.stamped && Math.hypot(pt.x - l.x, pt.y - l.y) < 68) {
+            l.stamped = true;
+            fx.burst(l.x + 34, l.y - 22, "#38bdf8", 18);
+          }
+        });
+      } else if (draggingMode === "wax") {
+        letters.forEach(l => {
+          if (!l.boxed && !l.sealed && Math.hypot(pt.x - l.x, pt.y - l.y) < 68) {
+            l.sealed = true;
+            fx.burst(l.x, l.y + 8, "#ef4444", 20);
+          }
+        });
+      } else if (draggingMode === "letter" && draggingLetter) {
+        draggingLetter.x = pt.x;
+        draggingLetter.y = pt.y;
+      }
+    },
+    onUp() {
+      if (draggingMode === "letter" && draggingLetter) {
+        if (isOverBox(draggingLetter.x, draggingLetter.y) && isLetterReady(draggingLetter)) {
+          draggingLetter.boxed = true;
+          boxPulse = 1;
+          fx.burst(boxRect.x + boxRect.w / 2, boxRect.y + 135, "#4ade80", 28);
+        } else {
+          draggingLetter.x = draggingLetter.homeX;
+          draggingLetter.y = draggingLetter.homeY;
+        }
+      }
+      draggingMode = null;
+      draggingLetter = null;
+    }
+  });
+
+  function drawSpriteCentered(g, src, x, y, w, h) {
+    const img = getNewTaskImg(src);
+    if (img.complete && img.naturalWidth > 0) {
+      g.drawImage(img, x - w / 2, y - h / 2, w, h);
+      return true;
+    }
+    return false;
+  }
+
+  function drawShippingBox(g, boxedCount, totalCount) {
+    const hoveredLetter = draggingMode === "letter" && draggingLetter && isOverBox(draggingLetter.x, draggingLetter.y);
+    const hoveredReady = hoveredLetter && isLetterReady(draggingLetter);
+    const hoveredBlocked = hoveredLetter && !isLetterReady(draggingLetter);
+
+    boxPulse *= 0.86;
+    const scale = 1 + boxPulse * 0.04;
+
+    g.save();
+    g.translate(boxRect.x + boxRect.w / 2, boxRect.y + boxRect.h / 2);
+    g.scale(scale, scale);
+    g.translate(-boxRect.w / 2, -boxRect.h / 2);
+
+    g.fillStyle = "rgba(0,0,0,0.45)";
+    g.beginPath();
+    g.roundRect(6, 10, boxRect.w, boxRect.h, 20);
+    g.fill();
+
+    const grad = g.createLinearGradient(0, 0, 0, boxRect.h);
+    grad.addColorStop(0, "#78350f");
+    grad.addColorStop(1, "#451a03");
+    g.fillStyle = grad;
+
+    let borderColor = "#facc15";
+    if (hoveredReady) borderColor = "#4ade80";
+    else if (hoveredBlocked) borderColor = "#f87171";
+
+    g.strokeStyle = borderColor;
+    g.lineWidth = hoveredLetter ? 5.5 : 4;
+    g.beginPath();
+    g.roundRect(0, 0, boxRect.w, boxRect.h, 18);
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = "#991b1b";
+    g.fillRect(0, 18, boxRect.w, 12);
+    g.fillStyle = "#facc15";
+    g.fillRect(boxRect.w / 2 - 14, 0, 28, boxRect.h);
+
+    g.fillStyle = "#090d16";
+    g.strokeStyle = "#fde68a";
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.roundRect(24, 52, boxRect.w - 48, 56, 12);
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = hoveredReady ? "rgba(74, 222, 128, 0.22)" : "rgba(250, 204, 21, 0.12)";
+    g.fillRect(30, 58, boxRect.w - 60, 44);
+
+    g.fillStyle = "#fef08a";
+    g.strokeStyle = "#090d16";
+    g.lineWidth = 4;
+    g.font = "900 18px sans-serif";
+    g.textAlign = "center";
+    const titleText = `📦 BOX (${boxedCount}/${totalCount})`;
+    g.strokeText(titleText, boxRect.w / 2, 86);
+    g.fillText(titleText, boxRect.w / 2, 86);
+
+    const stackSlots = Math.min(boxedCount, 6);
+    for (let s = 0; s < stackSlots; s++) {
+      const sx = 34 + (s % 3) * 64;
+      const sy = 148 + Math.floor(s / 3) * 66;
+      g.fillStyle = "#fef9c3";
+      g.strokeStyle = "#090d16";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.roundRect(sx, sy, 54, 40, 6);
+      g.fill();
+      g.stroke();
+      g.fillStyle = "#dc2626";
+      g.fillRect(sx + 22, sy + 14, 10, 12);
+    }
+
+    g.fillStyle = hoveredBlocked ? "#fca5a5" : hoveredReady ? "#86efac" : "#fde68a";
+    g.font = "800 12px sans-serif";
+    const helper = hoveredBlocked
+      ? "Missing Stamp or Wax!"
+      : hoveredReady
+        ? "Drop to ship!"
+        : "Stamp + Wax → drop here";
+    g.fillText(helper, boxRect.w / 2, boxRect.h - 16);
+
+    g.restore();
+  }
+
+  function animateLetters() {
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, c.width, c.height);
+
+    drawAmongUsPanel(g, 14, 14, 892, 432, "#1e293b", true);
+    g.fillStyle = "#090d16";
+    g.fillRect(30, 34, 860, 392);
+
+    g.fillStyle = "#1e293b";
+    g.strokeStyle = draggingMode === "stamp" ? "#facc15" : "#38bdf8";
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.roundRect(stampTool.x - 48, stampTool.y - 54, 96, 108, 14);
+    g.fill();
+    g.stroke();
+    if (!drawSpriteCentered(g, NEW_TASK_SPRITES.letters.stamp, stampTool.x, stampTool.y - 8, 62, 62)) {
+      g.fillStyle = "#fff";
+      g.font = "900 13px sans-serif";
+      g.textAlign = "center";
+      g.fillText("STAMP", stampTool.x, stampTool.y);
+    }
+    g.fillStyle = "#bae6fd";
+    g.font = "900 12px sans-serif";
+    g.textAlign = "center";
+    g.fillText("STAMP", stampTool.x, stampTool.y + 42);
+
+    g.fillStyle = "#1e293b";
+    g.strokeStyle = draggingMode === "wax" ? "#facc15" : "#f87171";
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.roundRect(waxTool.x - 48, waxTool.y - 54, 96, 108, 14);
+    g.fill();
+    g.stroke();
+    if (!drawSpriteCentered(g, NEW_TASK_SPRITES.letters.wax, waxTool.x, waxTool.y - 8, 62, 62)) {
+      g.fillStyle = "#fff";
+      g.font = "900 13px sans-serif";
+      g.textAlign = "center";
+      g.fillText("WAX", waxTool.x, waxTool.y);
+    }
+    g.fillStyle = "#fecaca";
+    g.font = "900 12px sans-serif";
+    g.textAlign = "center";
+    g.fillText("WAX", waxTool.x, waxTool.y + 42);
+
+    const boxedCount = letters.filter(l => l.boxed).length;
+    drawShippingBox(g, boxedCount, letters.length);
+
+    const orderedLetters = [...letters].sort((a, b) => (a === draggingLetter ? 1 : b === draggingLetter ? -1 : 0));
+    orderedLetters.forEach(l => {
+      if (l.boxed) return;
+      const isDragged = draggingLetter === l;
+      g.save();
+      g.translate(l.x, l.y);
+      if (isDragged) g.scale(1.08, 1.08);
+
+      const w = 136;
+      const h = 96;
+      const drewLetter = drawSpriteCentered(g, NEW_TASK_SPRITES.letters.letter, 0, 0, w, h);
+      if (!drewLetter) {
+        g.fillStyle = "#f8fafc";
+        g.strokeStyle = "#090d16";
+        g.lineWidth = 3.5;
+        g.beginPath();
+        g.roundRect(-w / 2, -h / 2, w, h, 10);
+        g.fill();
+        g.stroke();
+      }
+
+      if (l.stamped) {
+        drawSpriteCentered(g, NEW_TASK_SPRITES.letters.stamp, 36, -22, 34, 34);
+      }
+      if (l.sealed) {
+        drawSpriteCentered(g, NEW_TASK_SPRITES.letters.wax, 0, 8, 36, 36);
+      }
+
+      g.fillStyle = isLetterReady(l) ? "#4ade80" : "#facc15";
+      g.strokeStyle = "#090d16";
+      g.lineWidth = 3.5;
+      g.font = "900 12px sans-serif";
+      g.textAlign = "center";
+      const badge = isLetterReady(l)
+        ? `✅ ${l.label}`
+        : `${l.label} (${l.stamped ? "S✓" : "S?"}/${l.sealed ? "W✓" : "W?"})`;
+      g.strokeText(badge, 0, 56);
+      g.fillText(badge, 0, 56);
+
+      g.restore();
+    });
+
+    if (draggingMode === "stamp") {
+      drawSpriteCentered(g, NEW_TASK_SPRITES.letters.stamp, pointer.x, pointer.y, 56, 56);
+    } else if (draggingMode === "wax") {
+      drawSpriteCentered(g, NEW_TASK_SPRITES.letters.wax, pointer.x, pointer.y, 56, 56);
+    }
+
+    fx.updateAndDraw(g);
+
+    if (letters.every(l => l.boxed)) {
+      if (!winStart) {
+        winStart = Date.now();
+        roomState.lettersPrepared = true;
+        if (isFirebaseReady) db.ref("roomState/lettersPrepared").set(true);
+        pushSystemEvent(`✉️ ${myPlayer.name} stamped, sealed, and boxed all 6 Holiday Letters in Storage Room!`);
+      }
+      const elapsed = (Date.now() - winStart) / 2600;
+      drawTaskCompletedBanner(g, c.width, c.height, elapsed);
+      if (elapsed >= 1) {
+        completeTask(station);
+        return;
+      }
+    }
+    activeMiniGameRaf = requestAnimationFrame(animateLetters);
+  }
+  activeMiniGameRaf = requestAnimationFrame(animateLetters);
+}
+
+function renderLettersDispatchGame(station, desc, body) {
+  const ready = Boolean(roomState.lettersPrepared);
+  desc.textContent = ready
+    ? "Dispatch Computer — Confirm the dispatch of all 6 stamped and sealed letters!"
+    : "Locked! First, apply a Stamp + Wax Seal to all 6 letters and place them in the box in the Storage Room.";
+
+  const shell = document.createElement("div");
+  shell.className = "rack-shell";
+  shell.style.cssText = "max-width:560px;margin:0 auto;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px;";
+  body.appendChild(shell);
+
+  if (!ready) {
+    shell.innerHTML = `
+      <div style="display:flex;justify-content:center;align-items:center;gap:14px;">
+        <img src="${NEW_TASK_SPRITES.letters.letter}" alt="Letter" style="width:74px;height:56px;object-fit:contain;" />
+        <img src="${NEW_TASK_SPRITES.letters.stamp}" alt="Stamp" style="width:44px;height:44px;object-fit:contain;" />
+        <img src="${NEW_TASK_SPRITES.letters.wax}" alt="Wax seal" style="width:44px;height:44px;object-fit:contain;" />
+      </div>
+      <div style="font-weight:900;font-size:1.1rem;color:#fca5a5;">LETTERS NOT YET PREPARED</div>
+      <div style="color:#cbd5e1;font-size:0.9rem;">Go to the Storage Room, affix the stamp and the wax seal to all 6 letters, and place them inside the box before sending them via the computer.</div>
+    `;
+    return;
+  }
+
+  shell.innerHTML = `
+    <div style="background:#052e16;border:3px solid #22c55e;border-radius:12px;padding:16px;color:#bbf7d0;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <div style="display:flex;justify-content:center;align-items:center;gap:12px;">
+        <img src="${NEW_TASK_SPRITES.letters.letter}" alt="Ready letter" style="width:68px;height:52px;object-fit:contain;" />
+        <img src="${NEW_TASK_SPRITES.letters.stamp}" alt="Stamp" style="width:38px;height:38px;object-fit:contain;" />
+        <img src="${NEW_TASK_SPRITES.letters.wax}" alt="Wax" style="width:38px;height:38px;object-fit:contain;" />
+      </div>
+      <div>✅ Batch of 6 stamped, sealed, and boxed letters detected!</div>
+    </div>
+    <button id="btn-dispatch-letters" type="button" class="btn-primary" style="font-size:1.05rem;">
+      💻 TRANSMIT & SEND HOLIDAY LETTERS
+    </button>
+  `;
+
+  let sent = false;
+  shell.querySelector("#btn-dispatch-letters").onclick = () => {
+    if (sent) return;
+    sent = true;
+    shell.innerHTML = `
+      <div class="clue-note" style="background:#14532d;color:#4ade80;">
+        📨 HOLIDAY LETTERS DISPATCHED!<br/>
+        <span style="font-size:1rem;color:#fff;">Dispatch completed at the terminal!</span>
+      </div>
+    `;
+    activeEndTimeout = setTimeout(() => completeTask(station), 2400);
   };
 }
 
@@ -2011,7 +3133,7 @@ function openTaskModal(station) {
         g.fillText(roomState.escape.safeCode, 390, 214);
         g.fillStyle = "#bbf7d0";
         g.font = "700 13px sans-serif";
-        g.fillText("Share this PIN in chat to unlock the Golden Key in Lockers!", 390, 242);
+        g.fillText("Share this PIN in chat to unlock the Locker Door!", 390, 242);
 
         if (elapsed >= 1) {
           completeTask(station);
@@ -2022,69 +3144,27 @@ function openTaskModal(station) {
     }
     activeMiniGameRaf = requestAnimationFrame(animateWires);
 
+  } else if (station.id === "locker_door") {
+    renderLockerDoorPanelGame(station, desc, body);
+
   } else if (station.id === "pod4_safe") {
-    const expectedCode = roomState.escape.safeCode;
-    desc.textContent = "Enter the 3-digit Safe PIN discovered after fixing the wiring in Manutenção:";
-    let typed = "";
-    let solved = false;
-
-    const shell = document.createElement("div");
-    shell.className = "rack-shell";
-    shell.style.cssText = "max-width:460px;margin:0 auto;width:100%;";
-
-    const display = document.createElement("div");
-    display.style.cssText = "background:#090d16;color:#facc15;padding:14px;border-radius:10px;text-align:center;font-size:1.9rem;letter-spacing:12px;font-weight:900;border:4px solid #090d16;";
-    display.textContent = "---";
-    shell.appendChild(display);
-
-    const pad = document.createElement("div");
-    pad.className = "keypad-grid";
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "OPEN"].forEach(key => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "keypad-btn";
-      if (key === "CLR") btn.style.background = "#ef4444";
-      if (key === "OPEN") btn.style.background = "#22c55e";
-      btn.textContent = key;
-      btn.onclick = () => {
-        if (solved) return;
-        if (key === "CLR") typed = "";
-        else if (key === "OPEN") {
-          if (typed === expectedCode) {
-            solved = true;
-            updateEscapeState({ safeOpened: true, goldenKeyCollected: true });
-            pushSystemEvent(`🔑 ${myPlayer.name} opened the Lockers Safe and found the GOLDEN SERVER KEY! Head to Northeast Bays!`);
-            shell.innerHTML = `
-              <div class="clue-note" style="background:#14532d;color:#facc15;">
-                🔑 GOLDEN SERVER KEY ACQUIRED!<br/>
-                <span style="font-size:1rem;color:#ffffff;">Added to Team Inventory — Take it to the Keycard Lock in Northeast Bays!</span>
-              </div>
-            `;
-            activeEndTimeout = setTimeout(() => completeTask(station), 3000);
-            return;
-          } else {
-            display.style.color = "#ef4444";
-            display.classList.remove("shake-anim");
-            void display.offsetWidth;
-            display.classList.add("shake-anim");
-            typed = "";
-            setTimeout(() => (display.style.color = "#facc15"), 450);
-          }
-        } else if (typed.length < 3) {
-          typed += key;
-        }
-        display.textContent = typed.padEnd(3, "-");
-      };
-      pad.appendChild(btn);
-    });
-    shell.appendChild(pad);
-    body.appendChild(shell);
+    if (!isLockerDoorUnlocked()) {
+      desc.textContent = "Locker door is closed! Unlock Locker Door [Chain 1B] first using the Wiring PIN.";
+      body.innerHTML = `
+        <div class="clue-note" style="background:#450a0a;color:#fecaca;text-align:center;">
+          🔒 LOCKER DOOR CLOSED<br/>
+          <span style="font-size:0.95rem;color:#fff;">Use Unlock Locker Door [Chain 1B] to enter the PIN and remove the door.</span>
+        </div>
+      `;
+      return;
+    }
+    renderCostumeMatchGame(station, desc, body);
 
   } else if (station.id === "mainframe_key") {
     const hasKey = roomState.escape.goldenKeyCollected;
     desc.textContent = hasKey
       ? "Turn the Golden Server Key in the ignition slot to unlock the Northeast Mainframe!"
-      : "LOCKED! Your team must first open the Safe in Lockers to retrieve the Golden Server Key.";
+      : "LOCKED! Your team must first organize the Christmas costumes in Lockers to retrieve the Golden Server Key.";
 
     const shell = document.createElement("div");
     shell.className = "rack-shell";
@@ -2094,7 +3174,7 @@ function openTaskModal(station) {
       shell.innerHTML = `
         <div style="font-size:3.5rem;">🔒</div>
         <div style="font-weight:900;font-size:1.15rem;color:#fca5a5;">MISSING ITEM: GOLDEN SERVER KEY</div>
-        <div style="color:#cbd5e1;font-size:0.9rem;">1. Fix Wiring in Manutenção → 2. Open Safe in Lockers</div>
+        <div style="color:#cbd5e1;font-size:0.9rem;">Organize the Christmas costumes in Lockers to retrieve the Golden Server Key!</div>
       `;
       body.appendChild(shell);
     } else {
@@ -2341,174 +3421,8 @@ function openTaskModal(station) {
     }
     activeMiniGameRaf = requestAnimationFrame(animateLights);
 
-  } else if (station.id === "wrap_gifts") {
-    desc.textContent = "Drag the materials onto the conveyor box in order: 1. Red Foil → 2. Gold Ribbon → 3. Gift Tag:";
-    const wrap = document.createElement("div");
-    wrap.className = "drag-canvas-stage";
-    const c = document.createElement("canvas");
-    c.width = 780;
-    c.height = 380;
-    wrap.appendChild(c);
-    body.appendChild(wrap);
-
-    const fx = createParticleSystem();
-    const materials = [
-      { step: 0, icon: "🟥", label: "1. RED FOIL",    homeX: 150, homeY: 92,  x: 150, y: 92,  scale: 1, used: false },
-      { step: 1, icon: "🎀", label: "2. GOLD RIBBON", homeX: 150, homeY: 190, x: 150, y: 190, scale: 1, used: false },
-      { step: 2, icon: "🏷️", label: "3. NAME TAG",    homeX: 150, homeY: 288, x: 150, y: 288, scale: 1, used: false }
-    ];
-    let currentStep = 0;
-    let draggingMat = null;
-    let pointerPos = { x: 0, y: 0 };
-    let boxBounce = 0;
-    let winStart = 0;
-
-    bindPointerDrag(c, {
-      onDown(pt) {
-        if (winStart > 0) return;
-        draggingMat = materials.find(m => !m.used && Math.abs(pt.x - m.x) < 95 && Math.abs(pt.y - m.y) < 32) || null;
-        if (draggingMat) pointerPos = pt;
-      },
-      onMove(pt) {
-        if (draggingMat) pointerPos = pt;
-      },
-      onUp() {
-        if (!draggingMat) return;
-        const onBox = draggingMat.x > 340 && draggingMat.x < 710 && draggingMat.y > 40 && draggingMat.y < 325;
-        if (onBox && draggingMat.step === currentStep) {
-          draggingMat.used = true;
-          currentStep++;
-          boxBounce = 1;
-          fx.burst(525, 175, "#facc15", 26);
-        }
-        draggingMat = null;
-      }
-    });
-
-    function animateWrap() {
-      const g = c.getContext("2d");
-      const rollerOffset = (Date.now() * 0.05) % 36;
-      g.clearRect(0, 0, c.width, c.height);
-
-      drawAmongUsPanel(g, 14, 14, 752, 352, "#1e293b", true);
-
-      g.fillStyle = "#0f172a";
-      g.strokeStyle = "#090d16";
-      g.lineWidth = 4;
-      g.beginPath();
-      g.roundRect(330, 232, 390, 48, 22);
-      g.fill();
-      g.stroke();
-
-      for (let rx = 355; rx <= 695; rx += 42) {
-        g.fillStyle = "#64748b";
-        g.beginPath();
-        g.arc(rx, 256, 12, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-      g.fillStyle = "#facc15";
-      for (let mx = 350 + rollerOffset; mx < 690; mx += 36) {
-        g.fillRect(mx, 234, 10, 4);
-      }
-
-      boxBounce *= 0.85;
-      const bScale = 1 + boxBounce * 0.16;
-      g.save();
-      g.translate(525, 175);
-      g.scale(bScale, bScale);
-
-      g.fillStyle = currentStep === 0 ? "#b45309" : "#dc2626";
-      g.strokeStyle = "#090d16";
-      g.lineWidth = 4;
-      g.beginPath();
-      g.roundRect(-70, -45, 140, 100, 10);
-      g.fill();
-      g.stroke();
-
-      g.fillStyle = currentStep === 0 ? "#d97706" : "#ef4444";
-      g.beginPath();
-      g.roundRect(-78, -64, 156, 26, 6);
-      g.fill();
-      g.stroke();
-
-      if (currentStep >= 2) {
-        g.fillStyle = "#facc15";
-        g.fillRect(-14, -64, 28, 119);
-        g.strokeRect(-14, -64, 28, 119);
-        g.beginPath();
-        g.ellipse(-20, -76, 20, 11, -0.3, 0, Math.PI * 2);
-        g.ellipse(20, -76, 20, 11, 0.3, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-
-      if (currentStep >= 3) {
-        g.save();
-        g.translate(42, -44);
-        g.rotate(0.25);
-        g.fillStyle = "#fef08a";
-        g.beginPath();
-        g.roundRect(0, 0, 50, 28, 5);
-        g.fill();
-        g.stroke();
-        g.fillStyle = "#090d16";
-        g.font = "900 11px sans-serif";
-        g.fillText("VIP 🎄", 25, 18);
-        g.restore();
-      }
-      g.restore();
-
-      const statusLabels = [
-        "STEP 1: DRAG RED FOIL TO BOX",
-        "STEP 2: DRAG GOLD RIBBON TO BOX",
-        "STEP 3: DRAG NAME TAG TO BOX",
-        "GIFT READY FOR DISPATCH!"
-      ];
-      g.fillStyle = "#f8fafc";
-      g.font = "900 14px sans-serif";
-      g.textAlign = "center";
-      g.fillText(statusLabels[currentStep], 525, 315);
-
-      materials.forEach(m => {
-        if (m.used) return;
-        const destX = draggingMat === m ? pointerPos.x : m.homeX;
-        const destY = draggingMat === m ? pointerPos.y : m.homeY;
-        const destS = draggingMat === m ? 1.12 : 1;
-        m.x += (destX - m.x) * 0.32;
-        m.y += (destY - m.y) * 0.32;
-        m.scale += (destS - m.scale) * 0.25;
-
-        g.save();
-        g.translate(m.x, m.y);
-        g.scale(m.scale, m.scale);
-        g.fillStyle = m.step === currentStep ? "#334155" : "#0f172a";
-        g.strokeStyle = "#090d16";
-        g.lineWidth = 3.5;
-        g.beginPath();
-        g.roundRect(-98, -28, 196, 56, 12);
-        g.fill();
-        g.stroke();
-        g.fillStyle = "#fff";
-        g.font = "900 14px sans-serif";
-        g.fillText(`${m.icon} ${m.label}`, 0, 5);
-        g.restore();
-      });
-
-      fx.updateAndDraw(g);
-
-      if (currentStep === 3) {
-        if (!winStart) winStart = Date.now();
-        const elapsed = (Date.now() - winStart) / 3000;
-        drawTaskCompletedBanner(g, c.width, c.height, elapsed);
-        if (elapsed >= 1) {
-          completeTask(station);
-          return;
-        }
-      }
-      activeMiniGameRaf = requestAnimationFrame(animateWrap);
-    }
-    activeMiniGameRaf = requestAnimationFrame(animateWrap);
+  } else if (station.id === "task_12_wrap" || station.id === "task_13_wrap") {
+    renderGiftWrappingGame(station, desc, body);
 
   } else if (station.id === "gingerbread") {
     desc.textContent = "Click the oven button when the thermal needle hits the green sweet spot!";
@@ -2630,56 +3544,11 @@ function openTaskModal(station) {
       activeEndTimeout = setTimeout(() => completeTask(station), 3000);
     });
 
-  } else if (station.id === "badges" || station.id === "security_check") {
-    const code = String(Math.floor(1000 + Math.random() * 9000));
-    desc.innerHTML = `Enter the security override PIN: <strong style="color:#4ade80;font-size:1.35rem">${code}</strong>`;
-    let typed = "";
-    let solved = false;
+  } else if (station.id === "letters_prep") {
+    renderLettersPrepGame(station, desc, body);
 
-    const shell = document.createElement("div");
-    shell.className = "rack-shell";
-    shell.style.cssText = "max-width:480px;margin:0 auto;width:100%;";
-
-    const display = document.createElement("div");
-    display.style.cssText = "background:#052e16;color:#4ade80;padding:14px;border-radius:10px;text-align:center;font-size:1.8rem;letter-spacing:10px;font-weight:900;border:4px solid #090d16;box-shadow:inset 0 3px 8px rgba(0,0,0,0.8);";
-    display.textContent = "----";
-    shell.appendChild(display);
-
-    const pad = document.createElement("div");
-    pad.className = "keypad-grid";
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "OK"].forEach(key => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "keypad-btn";
-      if (key === "CLR") btn.style.background = "#ef4444";
-      if (key === "OK") btn.style.background = "#22c55e";
-      btn.textContent = key;
-      btn.onclick = () => {
-        if (solved) return;
-        if (key === "CLR") typed = "";
-        else if (key === "OK") {
-          if (typed === code) {
-            solved = true;
-            shell.innerHTML = `<div class="clue-note" style="background:#14532d;color:#4ade80;">✅ ACCESS VERIFIED!<br/><span style="font-size:1rem;color:#fff;">Checkpoint Cleared!</span></div>`;
-            activeEndTimeout = setTimeout(() => completeTask(station), 3000);
-            return;
-          } else {
-            display.style.color = "#ef4444";
-            display.classList.remove("shake-anim");
-            void display.offsetWidth;
-            display.classList.add("shake-anim");
-            typed = "";
-            setTimeout(() => (display.style.color = "#4ade80"), 400);
-          }
-        } else if (typed.length < 4) {
-          typed += key;
-        }
-        display.textContent = typed.padEnd(4, "-");
-      };
-      pad.appendChild(btn);
-    });
-    shell.appendChild(pad);
-    body.appendChild(shell);
+  } else if (station.id === "letters_dispatch") {
+    renderLettersDispatchGame(station, desc, body);
 
   } else if (station.id === "tech_riddle") {
     desc.textContent = "Answer 2 Christmas trivia prompts in a row to calibrate the North Pole mainframe:";
@@ -2783,6 +3652,8 @@ function completeTask(station) {
   station.done = true;
   closeTaskModal();
   renderTaskSidebar();
+  updateHudProgress();
+  syncMyPosition(true);
   incrementGlobalProgress(1, `✨ ${myPlayer.name} completed: ${station.title}!`);
 }
 
@@ -2886,7 +3757,10 @@ if (gmOpenBtn) {
   gmOpenBtn.onclick = () => {
     sanitizeGMLoginModal();
     document.getElementById("gm-modal")?.classList.remove("hidden");
-    if (gmAuthenticated) renderGMHallDoorsPanel();
+    if (gmAuthenticated) {
+      renderGMQuotaStatus();
+      renderGMHallDoorsPanel();
+    }
   };
 }
 
@@ -2905,11 +3779,24 @@ if (gmAuthBtn) {
       gmAuthenticated = true;
       document.getElementById("gm-login-box")?.classList.add("hidden");
       document.getElementById("gm-controls")?.classList.remove("hidden");
+      renderGMQuotaStatus();
       renderGMHallDoorsPanel();
-      showToast("👑 Autenticado como GM! Você controla a abertura das Portas Hall.");
+      showToast("👑 Autenticado como GM!");
     } else {
       alert("Incorrect password!");
     }
+  };
+}
+
+const gmForceLaunchBtn = document.getElementById("btn-gm-force-launch");
+if (gmForceLaunchBtn) {
+  gmForceLaunchBtn.onclick = () => {
+    if (!gmAuthenticated) {
+      alert("Autentique-se como GM primeiro!");
+      return;
+    }
+    triggerChristmasLaunch({ fromGM: true });
+    document.getElementById("gm-modal")?.classList.add("hidden");
   };
 }
 
@@ -2967,6 +3854,7 @@ if (gmResetBtn) {
       resetAt: resetTimestamp,
       coopSolved: { fridge: false, servers: false },
       cipherSolved: false,
+      lettersPrepared: false,
       gmUnlockedDoors: createDefaultHallDoorsState(),
       escape: {
         safeCode: fresh.safeCode,
@@ -3171,7 +4059,8 @@ const ASSET_ENGINE = (() => {
     task_8_cadeira: "assets/Task 8 - Cadeira dobrada.png",
     task_9_letters: "assets/Task 9 - Letters.png",
     task_10_costumes: "assets/Task 10 - Get the costumes.png",
-    task_13: "assets/Task 13.png",
+    task_12: "assets/Task 12 - Small Meeting room.png",
+    task_13: "assets/Task 13 - Big Meeting Table.png",
     task_14_security: "assets/Task 14 - Security.png"
   };
 
@@ -3651,10 +4540,11 @@ const ASSET_ENGINE = (() => {
     if (!isTaskDone("wires") || !isTaskDone("fuel_vault")) drawKey("task_3_maint");
     if (!isTaskDone("router") || !isTaskDone("gifts")) drawKey("task_4_reuniao");
     if (!isTaskDone("fairy_lights")) drawKey("task_8_cadeira");
-    if (!isTaskDone("badges")) drawKey("task_9_letters");
+    if (!isTaskDone("letters_prep")) drawKey("task_9_letters");
     if (!isTaskDone("pod4_safe")) drawKey("task_10_costumes");
-    if (!isTaskDone("wrap_gifts")) drawKey("task_13");
-    if (!isTaskDone("security_check")) drawKey("task_14_security");
+    if (!isTaskDone("task_12_wrap")) drawKey("task_12");
+    if (!isTaskDone("task_13_wrap")) drawKey("task_13");
+    if (!isTaskDone("letters_dispatch")) drawKey("task_14_security");
 
     if (getActiveRedHallDoors().length > 0) {
       drawFilteredHallDoors(camX, camY, viewW, viewH);
@@ -4411,284 +5301,319 @@ function drawFullMapOverlay() {
     });
   }
 
-  ZONES.forEach(z => {
-    const cleanName = z.name.replace(/^[^\w\sÀ-ÿ]+\s*/, "");
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#090d16";
-    ctx.lineWidth = 2.5;
-    ctx.font = "900 10px sans-serif";
-    ctx.textAlign = "center";
-    ctx.strokeText(cleanName, x0 + (z.x + z.w / 2) * sxMap, y0 + (z.y + z.h / 2) * syMap + 3);
-    ctx.fillText(cleanName, x0 + (z.x + z.w / 2) * sxMap, y0 + (z.y + z.h / 2) * syMap + 3);
-  });
-
-  const bob = Math.sin(Date.now() * 0.008) * 2;
   TASK_STATIONS.forEach(st => {
-    if (st.done) return;
     const box = getStationBox(st);
     const px = x0 + box.cx * sxMap;
-    const py = y0 + box.cy * syMap + bob;
-    ctx.fillStyle = st.chain ? "#f97316" : "#38bdf8";
+    const py = y0 + box.cy * syMap;
+
+    ctx.fillStyle = st.done ? "#22c55e" : st.chain ? "#f97316" : "#38bdf8";
     ctx.strokeStyle = "#090d16";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+    ctx.arc(px, py, st.done ? 5 : 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-  });
 
-  CLUE_STATIONS.forEach(cl => {
-    ctx.fillStyle = "#facc15";
-    ctx.strokeStyle = "#090d16";
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(x0 + cl.x * sxMap, y0 + cl.y * syMap, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (!st.done) {
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#090d16";
+      ctx.lineWidth = 2.5;
+      ctx.font = "800 9.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeText(st.title.split(" [")[0], px, py - 10);
+      ctx.fillText(st.title.split(" [")[0], px, py - 10);
+    }
   });
 
   const launchBox = getStationBox(LAUNCH_CONSOLE);
-  ctx.font = "16px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("🚀", x0 + launchBox.cx * sxMap, y0 + launchBox.cy * syMap + 6);
+  const lx = x0 + launchBox.cx * sxMap;
+  const ly = y0 + launchBox.cy * syMap;
+  ctx.fillStyle = "#eab308";
+  ctx.strokeStyle = "#090d16";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
   Object.values(remotePlayers).forEach(rp => {
-    const rx = x0 + rp.x * sxMap;
-    const ry = y0 + rp.y * syMap;
+    const rpx = x0 + rp.x * sxMap;
+    const rpy = y0 + rp.y * syMap;
     ctx.fillStyle = rp.outfit === "grinch" ? "#84cc16" : (rp.color || "#ec4899");
     ctx.strokeStyle = "#090d16";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(rx, ry, 6.5, 0, Math.PI * 2);
+    ctx.arc(rpx, rpy, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 10px sans-serif";
-    ctx.fillText(rp.name, rx, ry - 10);
   });
 
   const mx = x0 + myPlayer.x * sxMap;
   const my = y0 + myPlayer.y * syMap;
-  ctx.fillStyle = "#22c55e";
-  ctx.strokeStyle = "#ffffff";
+  const ringR = 11 + Math.sin(Date.now() * 0.012) * 3;
+  ctx.strokeStyle = "#facc15";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(mx, my, 8, 0, Math.PI * 2);
+  ctx.arc(mx, my, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#090d16";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(mx, my, 6.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#4ade80";
+  ctx.fillStyle = "#facc15";
   ctx.font = "900 11px sans-serif";
-  ctx.fillText(`▼ ${myPlayer.name} (YOU)`, mx, my - 12);
-
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "bold 12px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(
-    "🟢 You    🟣 Teammates    🔵 Solo Task    🟠 Escape Chain Task    🚀 Sleigh Launch",
-    x0 + mapW / 2,
-    y0 + mapH + 27
-  );
+  ctx.strokeText("YOU", mx, my - 13);
+  ctx.fillText("YOU", mx, my - 13);
+
+  const legY = y0 + mapH + 22;
+  ctx.font = "800 12px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f97316";
+  ctx.fillText("● Escape Chain Task", x0, legY);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText("● Holiday Task", x0 + 160, legY);
+  ctx.fillStyle = "#22c55e";
+  ctx.fillText("● Completed", x0 + 285, legY);
+  ctx.fillStyle = "#eab308";
+  ctx.fillText("● Sleigh Console", x0 + 400, legY);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("● Your Position", x0 + 535, legY);
 
   ctx.restore();
 }
 
 // ============================================================================
-// 10D. MAIN GAME LOOP (ZOOM OR [P] FULL-MAP NAVIGATION)
+// 11. MAIN WORLD RENDER LOOP (DEPTH-SORTED + FULL OVERVIEW SUPPORT)
 // ============================================================================
-function updateTimer() {
-  const el = document.getElementById("timer-display");
-  if (!el) return;
-  if (!roomState.started || !roomState.endTime) {
-    el.textContent = "⏳ Waiting for GM";
-    return;
-  }
-  const diff = Math.max(0, roomState.endTime - Date.now());
-  const mins = Math.floor(diff / 60000);
-  const secs = Math.floor((diff % 60000) / 1000);
-  el.textContent = `⏱️ ${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
-function drawYellowOutline(x, y, isNear, w = 44, h = 44, centered = false) {
-  if (!ctx) return;
-  const pulse = 0.65 + 0.35 * Math.sin(Date.now() * 0.008);
-  const rx = centered ? x : x - w / 2;
-  const ry = centered ? y : y - h / 2;
+function renderWorld() {
+  if (!ctx || !canvas) return;
+  resizeGameCanvas();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();
-  ctx.strokeStyle = isNear ? "#fde047" : `rgba(250, 204, 21, ${0.58 * pulse})`;
-  ctx.lineWidth = isNear ? 3.5 : 2.5;
-  ctx.shadowColor = "#facc15";
-  ctx.shadowBlur = isNear ? 14 : 8;
-  ctx.beginPath();
-  ctx.roundRect(rx, ry, w, h, 10);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawPromptBubble(x, y, text) {
-  if (!ctx) return;
-  ctx.fillStyle = "#090d16";
-  ctx.beginPath();
-  ctx.roundRect(x - 72, y, 144, 24, 7);
-  ctx.fill();
-  ctx.fillStyle = "#facc15";
-  ctx.font = "bold 11px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(text, x, y + 16);
-}
-
-function gameLoop() {
-  if (!ctx || !canvas) return;
-  updateMovement();
-  checkCoopZones();
-  updateTimer();
-
-  const mapW = ASSET_ENGINE.isCacheReady() ? ASSET_ENGINE.staticCache.width : WORLD_W;
-  const mapH = ASSET_ENGINE.isCacheReady() ? ASSET_ENGINE.staticCache.height : WORLD_H;
-
-  let scale = 1;
   let camX = 0;
   let camY = 0;
-  let offsetX = 0;
-  let offsetY = 0;
 
   if (overviewZoomMode) {
-    scale = Math.min(canvas.width / mapW, canvas.height / mapH);
-    offsetX = (canvas.width - mapW * scale) / 2;
-    offsetY = (canvas.height - mapH * scale) / 2;
-  } else {
-    camX = Math.max(0, Math.min(mapW - canvas.width, myPlayer.x - canvas.width / 2));
-    camY = Math.max(0, Math.min(mapH - canvas.height, myPlayer.y - canvas.height / 2));
-  }
+    const scaleX = canvas.width / WORLD_W;
+    const scaleY = canvas.height / WORLD_H;
+    const scale = Math.min(scaleX, scaleY);
+    const offsetX = (canvas.width - WORLD_W * scale) / 2;
+    const offsetY = (canvas.height - WORLD_H * scale) / 2;
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.save();
-
-  if (overviewZoomMode) {
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
-  } else {
-    ctx.translate(-camX, -camY);
-  }
 
-  if (!ASSET_ENGINE.drawPsdMapWorld(overviewZoomMode)) {
-    drawFallbackProceduralWorld();
-  }
-
-  drawHallRedDoors();
-
-  if (debugCollisions) {
-    ctx.save();
-    if (ASSET_ENGINE.hasCollisionMask() && ASSET_ENGINE.collisionCanvas) {
-      ctx.globalAlpha = 0.35;
-      ctx.drawImage(ASSET_ENGINE.collisionCanvas, 0, 0);
-      ctx.globalAlpha = 1;
+    if (!ASSET_ENGINE.drawPsdMapWorld(true)) {
+      drawFallbackProceduralWorld();
     }
 
-    getActiveRedHallDoors().forEach(d => {
-      const hitBox = {
-        x: d.x - 8,
-        y: d.y - 8,
-        w: d.w + 16,
-        h: d.h + 16
-      };
-      ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
-      ctx.strokeStyle = "#fca5a5";
-      ctx.lineWidth = 2.5;
-      ctx.fillRect(hitBox.x, hitBox.y, hitBox.w, hitBox.h);
-      ctx.strokeRect(hitBox.x, hitBox.y, hitBox.w, hitBox.h);
-    });
+    if (!isLockerDoorUnlocked()) {
+      const doorImg = getNewTaskImg(NEW_TASK_SPRITES.locker.door);
+      const panelImg = getNewTaskImg(NEW_TASK_SPRITES.locker.panel);
+      if (doorImg && doorImg.complete && doorImg.naturalWidth > 0) {
+        ctx.drawImage(doorImg, 0, 0, WORLD_W, WORLD_H);
+      }
+      if (panelImg && panelImg.complete && panelImg.naturalWidth > 0) {
+        ctx.drawImage(panelImg, 0, 0, WORLD_W, WORLD_H);
+      }
+    }
+  } else {
+    camX = Math.max(0, Math.min(WORLD_W - canvas.width, myPlayer.x - canvas.width / 2));
+    camY = Math.max(0, Math.min(WORLD_H - canvas.height, myPlayer.y - canvas.height / 2));
+    ctx.translate(-camX, -camY);
 
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(myPlayer.x, myPlayer.y, 13, 0, Math.PI * 2);
-    ctx.stroke();
+    if (!ASSET_ENGINE.drawPsdMapWorld(false)) {
+      drawFallbackProceduralWorld();
+    }
 
-    ctx.strokeStyle = "#facc15";
+    if (!isLockerDoorUnlocked()) {
+      const doorImg = getNewTaskImg(NEW_TASK_SPRITES.locker.door);
+      const panelImg = getNewTaskImg(NEW_TASK_SPRITES.locker.panel);
+
+      if (doorImg && doorImg.complete && doorImg.naturalWidth > 0) {
+        ctx.drawImage(doorImg, 0, 0, WORLD_W, WORLD_H);
+      }
+      if (panelImg && panelImg.complete && panelImg.naturalWidth > 0) {
+        ctx.drawImage(panelImg, 0, 0, WORLD_W, WORLD_H);
+      }
+
+      // Colisão da porta fechada na entrada dos lockers
+      const lockerDoorCollider = { x: 1560, y: 1125, w: 230, h: 65 };
+      const r = 16;
+      if (
+        myPlayer.x + r > lockerDoorCollider.x &&
+        myPlayer.x - r < lockerDoorCollider.x + lockerDoorCollider.w &&
+        myPlayer.y + r > lockerDoorCollider.y &&
+        myPlayer.y - r < lockerDoorCollider.y + lockerDoorCollider.h
+      ) {
+        if (myPlayer.y < lockerDoorCollider.y + lockerDoorCollider.h / 2) {
+          myPlayer.y = lockerDoorCollider.y - r;
+        } else {
+          myPlayer.y = lockerDoorCollider.y + lockerDoorCollider.h + r;
+        }
+      }
+    }
+  }
+
+  // Quadrados amarelos pulsantes nas estações de task ainda pendentes
+  const pulsePhase = 0.5 + 0.5 * Math.sin(Date.now() * 0.006);
+  TASK_STATIONS.forEach(st => {
+    if (st.done) return;
+    if (st.id === "locker_door" && isLockerDoorUnlocked()) return;
+    const box = st.id === "locker_door"
+      ? { x: 1582, y: 1126, w: 46, h: 40 }
+      : getStationBox(st);
+    const pad = 6 + pulsePhase * 4;
+    ctx.save();
+    ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + pulsePhase * 0.45})`;
+    ctx.lineWidth = 2.5 + pulsePhase * 1.5;
     ctx.beginPath();
-    ctx.arc(myPlayer.x, myPlayer.y + 16, 13, 0, Math.PI * 2);
+    ctx.roundRect(box.x - pad, box.y - pad, box.w + pad * 2, box.h + pad * 2, 10);
     ctx.stroke();
     ctx.restore();
+  });
+
+  const drawables = [];
+
+  Object.values(remotePlayers).forEach(rp => {
+    drawables.push({
+      sortY: rp.y,
+      draw: () => drawDetailedAvatar(ctx, rp, 0.72)
+    });
+  });
+
+  drawables.push({
+    sortY: myPlayer.y,
+    draw: () => drawDetailedAvatar(ctx, myPlayer, 0.72)
+  });
+
+  drawables.sort((a, b) => a.sortY - b.sortY);
+  drawables.forEach(d => d.draw());
+
+  ASSET_ENGINE.drawChristmasTreeOverlay(overviewZoomMode);
+
+  if (debugCollisions) {
+    if (ASSET_ENGINE.hasCollisionMask() && ASSET_ENGINE.collisionCanvas) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.drawImage(ASSET_ENGINE.collisionCanvas, 0, 0, WORLD_W, WORLD_H);
+      ctx.restore();
+    } else {
+      getAllActiveColliders().forEach(w => {
+        ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+      });
+    }
+
+    if (!isLockerDoorUnlocked()) {
+      ctx.fillStyle = "rgba(239, 68, 68, 0.4)";
+      ctx.fillRect(1560, 1125, 230, 65);
+    }
+
+    const tree = CHRISTMAS_TREE_ZONE;
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tree.area.x, tree.area.y, tree.area.w, tree.area.h);
+    ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
+    ctx.fillRect(tree.trunk.x, tree.trunk.y, tree.trunk.w, tree.trunk.h);
   }
 
   const nearby = getNearbyInteractable();
-  const avatarScale = overviewZoomMode ? 0.55 : 0.72;
+  if (nearby) {
+    let px = myPlayer.x;
+    let py = myPlayer.y - 44;
+    let label = "[E] Interact";
 
-  const wardrobeBox = ASSET_ENGINE.getLayerBoundsByKey(WARDROBE_TERMINAL.layerKey, 4);
-  if (wardrobeBox) {
-    drawYellowOutline(wardrobeBox.x, wardrobeBox.y, nearby?.type === "wardrobe", wardrobeBox.w, wardrobeBox.h, true);
-  } else {
-    drawYellowOutline(WARDROBE_TERMINAL.x, WARDROBE_TERMINAL.y, nearby?.type === "wardrobe", WARDROBE_TERMINAL.w, WARDROBE_TERMINAL.h);
-  }
-
-  const launchBox = getStationBox(LAUNCH_CONSOLE);
-  drawYellowOutline(launchBox.x, launchBox.y, nearby?.type === "launch", launchBox.w, launchBox.h, true);
-
-  if (CIPHER_TERMINAL && !roomState.cipherSolved) {
-    drawYellowOutline(CIPHER_TERMINAL.x, CIPHER_TERMINAL.y, nearby?.type === "cipher", 44, 44);
-  }
-
-  CLUE_STATIONS.forEach(c => {
-    const isNear = nearby?.type === "clue" && nearby.clue.id === c.id;
-    drawYellowOutline(c.x, c.y, isNear, 34, 34);
-  });
-
-  TASK_STATIONS.forEach(st => {
-    if (st.done) return;
-    const isNear = nearby?.type === "task" && nearby.station.id === st.id;
-    const box = getStationBox(st);
-    drawYellowOutline(box.x, box.y, isNear, box.w, box.h, true);
-    if (isNear) {
-      drawPromptBubble(box.cx, box.y - 32, "Press [E] Task");
+    if (nearby.type === "wardrobe") {
+      px = nearby.x;
+      py = nearby.y - 26;
+      label = "[E] Change Outfit";
+    } else if (nearby.type === "launch") {
+      px = nearby.box.cx;
+      py = nearby.box.y - 12;
+      label = "[E] Sleigh Launch Console";
+    } else if (nearby.type === "clue") {
+      px = nearby.clue.x;
+      py = nearby.clue.y - 22;
+      label = "[E] Read Clue";
+    } else if (nearby.type === "cipher") {
+      px = CIPHER_TERMINAL.x;
+      py = CIPHER_TERMINAL.y - 22;
+      label = "[E] Master Cipher";
+    } else if (nearby.type === "task") {
+      const stBox = getStationBox(nearby.station);
+      px = stBox.cx;
+      py = stBox.y - 12;
+      label = `[E] ${nearby.station.title}`;
     }
-  });
 
-  if (nearby?.type === "wardrobe") {
-    drawPromptBubble(nearby.x, nearby.y - 46, "Press [E] Customize");
-  } else if (nearby?.type === "launch") {
-    drawPromptBubble(launchBox.cx, launchBox.y - 32, "Press [E] Launch Console");
-  } else if (nearby?.type === "clue") {
-    drawPromptBubble(nearby.clue.x, nearby.clue.y - 42, "Press [E] Read Clue");
-  } else if (nearby?.type === "cipher") {
-    drawPromptBubble(CIPHER_TERMINAL.x, CIPHER_TERMINAL.y - 42, "Press [E] Enter Cipher");
+    ctx.font = "900 13px sans-serif";
+    ctx.textAlign = "center";
+    const w = ctx.measureText(label).width + 20;
+    ctx.fillStyle = "#090d16";
+    ctx.beginPath();
+    ctx.roundRect(px - w / 2, py - 14, w, 26, 8);
+    ctx.fill();
+    ctx.fillStyle = "#facc15";
+    ctx.fillText(label, px, py + 4);
   }
 
-  const allToDraw = [...Object.values(remotePlayers), myPlayer].sort((a, b) => a.y - b.y);
-  const behindTree = allToDraw.filter(p => p.y < CHRISTMAS_TREE_ZONE.frontLineY);
-  const inFrontOfTree = allToDraw.filter(p => p.y >= CHRISTMAS_TREE_ZONE.frontLineY);
-
-  behindTree.forEach(p => drawDetailedAvatar(ctx, p, avatarScale));
-  ASSET_ENGINE.drawChristmasTreeOverlay(overviewZoomMode);
-  inFrontOfTree.forEach(p => drawDetailedAvatar(ctx, p, avatarScale));
-
-  drawAtmosphericLighting(camX, camY, overviewZoomMode);
+  if (!overviewZoomMode) {
+    drawAtmosphericLighting(camX, camY, false);
+  }
 
   ctx.restore();
 
-  const vig = ctx.createRadialGradient(
-    canvas.width / 2, canvas.height / 2, canvas.width * 0.34,
-    canvas.width / 2, canvas.height / 2, canvas.width * 0.72
-  );
-  vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, "rgba(9, 13, 22, 0.34)");
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (confetti.length > 0) {
+    confetti.forEach(cf => {
+      cf.y += cf.speed;
+      if (cf.y > canvas.height) cf.y = -10;
+      ctx.fillStyle = cf.color;
+      ctx.fillRect(cf.x, cf.y, cf.r, cf.r * 0.6);
+    });
+  }
 
   drawMinimap();
 
   if (showFullMap) {
     drawFullMapOverlay();
   }
+}
 
-  confetti.forEach(c => {
-    c.y += c.speed;
-    if (c.y > canvas.height) c.y = -10;
-    ctx.fillStyle = c.color;
-    ctx.fillRect(c.x, c.y, c.r, c.r);
-  });
-
+function gameLoop() {
+  updateMovement();
+  checkCoopZones();
+  renderWorld();
   requestAnimationFrame(gameLoop);
 }
+// ============================================================================
+// HUD TIMER LOOP (ATUALIZA #timer-display COM BASE NO roomState)
+// ============================================================================
+function updateTimerDisplay() {
+  const el = document.getElementById("timer-display");
+  if (!el) return;
+
+  if (!roomState || !roomState.started || !roomState.endTime) {
+    el.textContent = "⏳ Waiting for GM";
+    return;
+  }
+
+  const remainingMs = Math.max(0, roomState.endTime - Date.now());
+  const totalSec = Math.floor(remainingMs / 1000);
+  const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const secs = String(totalSec % 60).padStart(2, "0");
+
+  el.textContent = remainingMs > 0 ? `⏳ ${mins}:${secs}` : "⏰ Time's Up!";
+}
+
+updateTimerDisplay();
+setInterval(updateTimerDisplay, 1000);
